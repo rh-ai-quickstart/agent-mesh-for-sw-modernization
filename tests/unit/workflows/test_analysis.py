@@ -83,7 +83,7 @@ def test_adhoc_query_reports_missing_multi_repo_index(monkeypatch):
 
     result = analysis.AnalysisPipeline().run_adhoc_query(question="What changed?")
 
-    assert "no multi-repository index was found" in result
+    assert "no multi-repository knowledge graph was found" in result
     assert analyzer_instances == []
     assert logged_results == []
 

@@ -113,7 +113,7 @@ def test_discovered_indexes_remain_available_to_analysis_and_chat(discovered_run
         {
             "git_repo": "",
             "git_branch": "main",
-            "label": "Combined multi-repo index",
+            "label": "Combined knowledge graph",
             "key": "__multi_repo__",
             "use_global": True,
             "kfp_run_id": "",

@@ -77,7 +77,7 @@ def list_indexed_repos(namespace: str | None = None) -> dict[str, Any]:
             "ok": True,
             "source": "local",
             "indexes": [],
-            "message": "Index discovery requires ASSET_LOADER=mlflow in code-understanding-env.",
+            "message": "Set ASSET_LOADER=mlflow in code-understanding-env for knowledge graphs.",
         }
 
     try:
@@ -127,7 +127,9 @@ def list_uploaded_indexes_as_runs(namespace: str | None = None) -> list[dict[str
         runs.append(
             {
                 "run_id": kfp_run_id or idx.get("run_id", ""),
-                "name": f"Uploaded index: {slug}" if slug else "Uploaded index",
+                "name": (
+                    f"Uploaded knowledge graph: {slug}" if slug else "Uploaded knowledge graph"
+                ),
                 "status": "Succeeded",
                 "start_time": idx.get("indexed_at"),
                 "git_slug": slug if not idx.get("multi_repo") else None,
@@ -227,7 +229,7 @@ def queryable_repos(
             {
                 "git_repo": "",
                 "git_branch": "main",
-                "label": "Combined multi-repo index",
+                "label": "Combined knowledge graph",
                 "key": "__multi_repo__",
                 "use_global": True,
                 "kfp_run_id": multi_meta.get("kfp_run_id", ""),

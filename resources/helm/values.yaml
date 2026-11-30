@@ -64,7 +64,7 @@ graphrag:
   image:
     registry: ""
     name: ""
-    title: "Agent Mesh - GraphRAG Indexing"
+    title: "Agent Mesh - Knowledge Graph"
     tag: latest
   notebook:
     name: graphrag-indexing

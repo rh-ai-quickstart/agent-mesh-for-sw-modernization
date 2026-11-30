@@ -84,6 +84,9 @@ def test_prebuilt_bundle_has_portable_metadata_and_anonymous_tar_headers(tmp_pat
 def isolated_mlflow_environment(monkeypatch):
     for key in list(os.environ):
         if key.startswith(("MLFLOW_", "LOCAL_MLFLOW_", "INDEX_")) or key in {
+            "EXPORT_PATH",
+            "FORCE_IMPORT",
+            "GIT_SLUG",
             "KFP_NAMESPACE",
             "PIPELINE_RUN_ID",
         }:
@@ -233,8 +236,8 @@ def test_pipeline_selection_uses_latest_across_pages_and_reports_duplicates(caps
         assert "category = 'indexing'" in call.kwargs["filter_string"]
     cli.print_export({**selected, "namespace": "source", "bundle_path": "index.tar.gz"})
     output = capsys.readouterr().out
-    assert "Found 2 completed indexes" in output
-    assert "exporting the latest by start time" in output
+    assert "Found 2 completed knowledge graphs" in output
+    assert "Exporting the latest by start time" in output
     assert "Pipeline Run ID: pipeline-123" in output
     assert "newer" not in output and "older" not in output
     client.get_run.assert_not_called()
@@ -244,7 +247,9 @@ def test_pipeline_selection_uses_latest_across_pages_and_reports_duplicates(caps
     "pipeline_run_id", ["source-id", "missing", "x' OR tags.category = 'indexing"]
 )
 def test_pipeline_selection_does_not_fall_back_to_internal_id(pipeline_run_id):
-    with pytest.raises(transfer.IndexTransferError, match="No active, completed indexing run"):
+    with pytest.raises(
+        transfer.IndexTransferError, match="No active, completed knowledge graph run"
+    ):
         transfer.IndexTransfer(fake_client(), "source")._select(None, pipeline_run_id)
 
 
@@ -254,9 +259,9 @@ def test_legacy_listing_and_export_require_explicit_bundle_path(capsys):
     cli.print_indexes(wrapper.list_indexes())
     output = capsys.readouterr().out
     assert "Pipeline Run ID" in output and "unavailable" in output
-    assert "cannot be selected by PIPELINE_RUN_ID" in output
+    assert "export by GIT_SLUG with an explicit EXPORT_PATH" in output
     assert "source-id" not in output
-    with pytest.raises(transfer.IndexTransferError, match="Supply INDEX_BUNDLE"):
+    with pytest.raises(transfer.IndexTransferError, match="Supply EXPORT_PATH"):
         wrapper.export_index(git_slug="owner-repo-main")
 
 
@@ -466,6 +471,7 @@ def test_import_override_ignored_when_bundle_has_pipeline_run_id(tmp_path, monke
 def test_cli_import_passes_pipeline_run_id_fallback(monkeypatch, capsys):
     monkeypatch.setenv("KFP_NAMESPACE", "destination")
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    monkeypatch.setenv("FORCE", "1")
     result = {
         "operation": "import",
         "outcome": "imported",
@@ -478,9 +484,7 @@ def test_cli_import_passes_pipeline_run_id_fallback(monkeypatch, capsys):
     monkeypatch.setattr(cli, "IndexTransfer", MagicMock(return_value=wrapper))
     rc = cli.main(["import", "--bundle", "index.tar.gz", "--pipeline-run-id", "custom-uuid"])
     assert rc == 0
-    wrapper.import_index.assert_called_once()
-    call_args = wrapper.import_index.call_args
-    assert call_args[0][2] == "custom-uuid"  # pipeline_run_id_fallback positional
+    wrapper.import_index.assert_called_once_with(Path("index.tar.gz"), False, "custom-uuid")
 
 
 def test_cli_requires_kfp_namespace(monkeypatch):
@@ -490,7 +494,7 @@ def test_cli_requires_kfp_namespace(monkeypatch):
     assert exc.value.code == 2
 
 
-def test_cli_pipeline_selector_from_environment_and_argument(monkeypatch):
+def test_cli_export_options_from_environment_and_argument(monkeypatch):
     monkeypatch.setenv("KFP_NAMESPACE", "source")
     monkeypatch.setenv("PIPELINE_RUN_ID", "pipeline-env")
     assert cli.parse_args(["export"]).pipeline_run_id == "pipeline-env"
@@ -504,11 +508,18 @@ def test_cli_pipeline_selector_from_environment_and_argument(monkeypatch):
         cli.parse_args(["export"])
     with pytest.raises(SystemExit):
         cli.parse_args(["export", "--run-id", "internal-id"])
+    monkeypatch.setenv("GIT_SLUG", "owner-repo-main")
+    monkeypatch.setenv("EXPORT_PATH", "export.tar.gz")
+    args = cli.parse_args(["export"])
+    assert args.git_slug == "owner-repo-main"
+    assert args.bundle == Path("export.tar.gz")
 
 
 def test_cli_import_json_keeps_mlflow_ids_internal(monkeypatch, capsys):
     monkeypatch.setenv("KFP_NAMESPACE", "destination")
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    monkeypatch.setenv("EXPORT_PATH", "export.tar.gz")
+    monkeypatch.setenv("FORCE_IMPORT", "true")
     result = {
         "operation": "import",
         "outcome": "imported",
@@ -519,7 +530,8 @@ def test_cli_import_json_keeps_mlflow_ids_internal(monkeypatch, capsys):
     wrapper = MagicMock()
     wrapper.import_index.return_value = result
     monkeypatch.setattr(cli, "IndexTransfer", MagicMock(return_value=wrapper))
-    assert cli.main(["import", "--bundle", "index.tar.gz"]) == 0
+    assert cli.main(["import"]) == 0
+    wrapper.import_index.assert_called_once_with(Path("export.tar.gz"), True, None)
     output = capsys.readouterr()
     assert json.loads(output.out) == {
         "operation": "import",
@@ -534,9 +546,9 @@ def test_cli_import_json_keeps_mlflow_ids_internal(monkeypatch, capsys):
     "operation,env",
     [
         ("export", {}),
-        ("export", {"INDEX_GIT_SLUG": "slug", "PIPELINE_RUN_ID": "id"}),
+        ("export", {"GIT_SLUG": "slug", "PIPELINE_RUN_ID": "id"}),
         ("import", {}),
-        ("import", {"INDEX_BUNDLE": "file", "INDEX_FORCE": "maybe"}),
+        ("import", {"EXPORT_PATH": "file", "FORCE_IMPORT": "maybe"}),
     ],
 )
 def test_cli_invalid_inputs(operation, env, monkeypatch):
@@ -803,7 +815,7 @@ def test_prebuilt_bundle_imports_through_job_cli_and_skips_duplicate(mlflow_serv
         listing = run_cli("list")
         assert PREBUILT_PIPELINE_RUN_ID in listing
         assert "unavailable" not in listing
-        assert "cannot be selected by PIPELINE_RUN_ID" not in listing
+        assert "export by GIT_SLUG with an explicit EXPORT_PATH" not in listing
         exported = run_cli(
             "export",
             "--pipeline-run-id",

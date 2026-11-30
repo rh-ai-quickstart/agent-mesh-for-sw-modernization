@@ -18,8 +18,8 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [1. Clone the repository](#1-clone-the-repository)
   - [2. Configure the environment](#2-configure-the-environment)
   - [3. Install on OpenShift AI](#3-install-on-openshift-ai)
-  - [4. Ask a question using the prebuilt index](#4-ask-a-question-using-the-prebuilt-index)
-  - [5. Generate a migration report using the prebuilt index](#5-generate-a-migration-report-using-the-prebuilt-index)
+  - [4. Ask a question using the prebuilt knowledge graph](#4-ask-a-question-using-the-prebuilt-knowledge-graph)
+  - [5. Generate a migration report using the prebuilt knowledge graph](#5-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
     - [5.1 Submit the analysis-only run](#51-submit-the-analysis-only-run)
     - [5.2 Check the run in OpenShift AI](#52-check-the-run-in-openshift-ai)
     - [5.3 Open and review the report in MLflow](#53-open-and-review-the-report-in-mlflow)
@@ -31,7 +31,7 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [8. Analyze your own repositories](#8-analyze-your-own-repositories)
   - [9. Explore the optional console](#9-explore-the-optional-console)
   - [10. What you've accomplished](#10-what-youve-accomplished)
-  - [11. Exporting and Importing your indexes (Optional)](#11-exporting-and-importing-your-indexes-optional)
+  - [11. Export and import knowledge graphs (Optional)](#11-export-and-import-knowledge-graphs-optional)
   - [12. Explore traces with MLflow (Optional)](#12-explore-traces-with-mlflow-optional)
   - [13. Delete](#13-delete)
 - [Reference](#reference)
@@ -47,12 +47,12 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
 Modernizing an unfamiliar application starts with understanding its structure.
 Teams need to know which modules depend on one another, where important data
 flows, and which changes could affect other parts of the system. This
-quickstart analyzes a source repository and produces a code graph and migration
+quickstart analyzes a source repository and produces a knowledge graph and migration
 report that teams can review before planning changes.
 
 The Code Understanding workflow is the first phase of Agent Mesh for Software
-Modernization. It prepares repository data, indexes the code with GraphRAG, and
-uses that index to generate a report and answer follow-up questions. The
+Modernization. It prepares repository data, builds a knowledge graph with
+GraphRAG, and uses it to generate a report and answer follow-up questions. The
 separate Code Migration workflow is outside the scope of this repository.
 
 ### Who is this for?
@@ -83,8 +83,8 @@ Treat the generated migration report and GraphRAG answers as evidence for planni
 
 - OpenShift AI pipelines for data generation, GraphRAG indexing, and analysis.
 - A Markdown migration report produced by the analysis pipeline.
-- A command-line query wrapper for questions about an indexed repository.
-- A prebuilt index for the sample Tic-Tac-Toe repository, uploaded by the
+- A command-line wrapper for querying a repository's knowledge graph.
+- A prebuilt knowledge graph for the sample Tic-Tac-Toe repository, uploaded by the
 default MLflow-backed installation.
 - An optional web console for selecting repositories, starting runs, viewing
 reports, and asking questions.
@@ -93,16 +93,18 @@ reports, and asking questions.
 ### What you'll do
 
 In this quickstart, you will deploy the workflow, ask a question using the
-uploaded sample index, then analyze that repository and inspect its migration
+uploaded sample knowledge graph, then analyze that repository and inspect its migration
 report.
 You can then repeat the process with your own repository or a list of
 repositories. The console and observability components are optional.
 
 ### Architecture diagrams
 
-![Code Understanding workflow: data generation, GraphRAG indexing, and analysis](docs/images/code-understanding-architecture.jpg)
+![Code Understanding workflow showing data generation, knowledge graph construction, and analysis](docs/images/code-understanding-architecture.jpg)
 
-The architecture illustrates the path from raw source code through automated data preparation, GraphRAG indexing, and final migration report generation. Each of these steps is a Kubeflow pipeline component running sequentially within Red Hat OpenShift AI.
+The architecture shows how Kubeflow pipeline components prepare source data,
+build a knowledge graph with GraphRAG, and generate a migration report in
+Red Hat OpenShift AI.
 
 ## Requirements
 
@@ -202,7 +204,7 @@ settings and common Make overrides.
 
 This command deploys the OpenShift AI pipeline server, S3-compatible storage,
 the bundled embedding model, and the Qwen coding agent. It also uploads the
-workflow pipelines and loads a sample index into MLflow.
+workflow pipelines and loads a sample knowledge graph into MLflow.
 
 ```sh
 make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
@@ -211,9 +213,9 @@ make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
 Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer instead.
 Omit either option if its endpoint is already configured in `.env`.
 
-### 4. Ask a question using the prebuilt index
+### 4. Ask a question using the prebuilt knowledge graph
 
-You can query the prebuilt Tic-Tac-Toe index before running a pipeline:
+You can query the prebuilt Tic-Tac-Toe knowledge graph before running a pipeline:
 
 ```sh
 wrappers/adhoc.sh \
@@ -240,17 +242,17 @@ Core Functions (Modules)
 1. **PLAY** – The central orchestrator that runs the game loop...
 ```
 
-The deployed embedding model works with the prebuilt index. If you use a
+The deployed embedding model works with the prebuilt knowledge graph. If you use a
 different model, its embeddings must match the `intfloat/e5-mistral-7b-instruct`
 embedding space and 4,096 dimensions. Otherwise,
-[rebuild the index](#6-run-your-first-full-code-analysis) with your model.
+[rebuild the knowledge graph](#6-run-your-first-full-code-analysis) with your model.
 
-### 5. Generate a migration report using the prebuilt index
+### 5. Generate a migration report using the prebuilt knowledge graph
 
 #### 5.1 Submit the analysis-only run
 
-This command reuses the prebuilt Tic-Tac-Toe index to generate a migration
-report. It skips data generation and indexing.
+This command generates a migration report by reusing the prebuilt Tic-Tac-Toe
+knowledge graph.
 
 ```sh
 make run-pipelines ARGS="--single-repo --analysis-only" \
@@ -296,7 +298,7 @@ change.
 #### 6.1 Analyze the sample repository
 
 To analyze the sample Tic-Tac-Toe repository from scratch, submit its
-single-repository pipeline. This run generates data and builds a new index
+single-repository pipeline. This run generates data and builds a new knowledge graph
 before producing the migration report:
 
 ```sh
@@ -322,12 +324,11 @@ In OpenShift AI, go to **Develop & train > Pipelines > Runs**, open the new
 
 ![Openshift AI single repo pipeline](docs/images/single_repo_pipeline.png)
 
-This step can take a while. GraphRAG indexing is compute-intensive, and the
-run time depends on the repository size and the resources available to the
-pipeline.
+Building the knowledge graph is compute-intensive. The run time depends on the
+repository size and the resources available to the pipeline.
 
-To generate another report from this index later, set `PIPELINE_RUN_ID` in the
-[analysis-only command](#5-generate-a-migration-report-using-the-prebuilt-index)
+To generate another report from this knowledge graph later, set `PIPELINE_RUN_ID` in the
+[analysis-only command](#5-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
 to the ID returned by `make run-pipelines` or the **Run ID** shown on the
 completed run's **Details** tab.
 
@@ -343,7 +344,7 @@ task before moving to the query step.
 
 #### 6.3 Ask questions about the code
 
-Query the latest index for the sample repository and branch.
+Query the latest knowledge graph for the sample repository and branch.
 
 ```sh
 wrappers/adhoc.sh \
@@ -352,7 +353,7 @@ wrappers/adhoc.sh \
   --git-branch main
 ```
 
-To query a specific index, add `--pipeline-run-id '<full-run-id>'` using the
+To query a specific knowledge graph, add `--pipeline-run-id '<full-run-id>'` using the
 ID of the full pipeline run that built it.
 
 The wrapper submits a query job and prints its answer when the job completes. Example output:
@@ -381,7 +382,7 @@ information to answer a query, you can run an **enhanced query**. Pass
 
 Because of the nature of LLM generation tasks, enhanced queries carry a higher
 risk of hallucination than purely graph-grounded answers. This approach should only
-be used when the question's scope goes beyond what was captured during indexing
+be used when the question's scope goes beyond what the knowledge graph captures
 — for example, asking about industry best practices, comparing the codebase to
 external frameworks, or requesting migration guidance that depends on knowledge
 of target platforms.
@@ -389,7 +390,7 @@ of target platforms.
 ### 7. Analyze multiple repositories
 
 You can run the same pipeline on multiple repositories to build a combined
-index and compare dependencies that may affect migration order.
+knowledge graph and compare dependencies that may affect migration order.
 
 The checked-in [repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json)
 contains two related Java applications: [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train)
@@ -421,7 +422,7 @@ After the run succeeds, review its combined migration report in MLflow.
 
 ![Multi-repo migration report](docs/images/multi_repo_mlflow_report.png)
 
-To ask a question across the combined index, omit the repository flags:
+To ask a question across the combined knowledge graph, omit the repository flags:
 
 ```sh
 wrappers/adhoc.sh "Which repositories share dependencies that affect migration order?"
@@ -457,8 +458,8 @@ make apply-secrets
 make run-pipelines ARGS="--single-repo" # use --multi-repo for a repository list
 ```
 
-After the run succeeds, try reviewing its Markdown migration report and querying the
-resulting index. The analysis
+After the run succeeds, review its Markdown migration report and query the
+resulting knowledge graph. The analysis
 reads source code and does not modify your repositories.
 
 ### 9. Explore the optional console
@@ -490,9 +491,9 @@ multiple repositories for a combined analysis. To add your own, click
 
 Click **Analyze** and review your selection in **Confirm Run Analysis**. For a
 single repository, you can expand **Special Outcomes** to specify what the
-report should cover. Click **Start Analysis** to submit the full data
-generation, indexing, and analysis pipeline. The console opens **Runs** so
-you can track its progress.
+report should cover. Click **Start Analysis** to submit the pipeline, which
+prepares the data, builds the knowledge graph, and generates the report.
+The console opens **Runs** so you can track its progress.
 
 ![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
 
@@ -512,7 +513,7 @@ and, when available, view or download its improvement plan.
 For a run that supports **Re-run**, choose one of the available modes.
 
 - **Re-run from scratch** rebuilds the knowledge graph and generates a report.
-- **Re-run report only** generates a report using the run's existing index.
+- **Re-run report only** generates a report using the run's existing knowledge graph.
 
 ![Re-run Analysis dialog showing both modes for a completed run](docs/images/console_rerun.png)
 
@@ -529,76 +530,78 @@ repositories.
 
 You have deployed the Code Understanding workflow, run its three pipeline
 stages on a sample repository, examined a migration report, and asked a
-follow-up question grounded in the indexed code. You can now analyze your own
-repository or compare several repositories in one combined index.
+follow-up question grounded in the knowledge graph. You can now analyze your
+own repository or compare several repositories in one combined knowledge graph.
 
-### 11. Exporting and Importing your indexes (Optional)
+### 11. Export and import knowledge graphs (Optional)
 
-This is an admin task for saving completed MLflow indexes locally so you can
-restore them later without running the indexing pipeline again. You can also
-use the archives to move indexes between projects or clusters. Export any
-indexes you want to keep before deleting the deployment.
+Administrators can export knowledge graphs from MLflow to restore them later
+or move them between projects or clusters. Export any knowledge graphs you
+want to keep before deleting the deployment.
 
 The commands use the project configured by `KFP_NAMESPACE` in `.env`. To use
 a different project, add `KFP_NAMESPACE=<project-name>` to the command.
 
-First, list the available indexes and copy the pipeline run ID of the index
-you want to export:
+First, list the available knowledge graphs and copy the pipeline run ID of the
+one you want to export:
 
 ```sh
-make list-indexes
+make list-knowledge-graphs
 ```
 
 Example output:
 
 ```text
-Indexes in agent-mesh-demo (1)
+Knowledge graphs in agent-mesh-demo (1)
 
-Repository / Index                        Type      Uploaded  Latest  Started (UTC)        Pipeline Run ID
-----------------------------------------  --------  --------  ------  -------------------  --------------------------------
-agapebondservant-tic-tac-toe-sample-main  Single    yes       yes     2026-10-12 19:39:52  c7e47028-2df8-4a57-a045-9ed3605bcf17
+Repository / Knowledge graph              Type    Uploaded  Latest  Started (UTC)        Pipeline Run ID
+----------------------------------------  ------  --------  ------  -------------------  ------------------------------------
+agapebondservant-tic-tac-toe-sample-main  Single  yes       yes     2026-10-12 19:39:52  c7e47028-2df8-4a57-a045-9ed3605bcf17
 ```
 
-Export the selected index to a local archive. Replace `<pipeline-id>` with the ID
-from the list. `INDEX_BUNDLE` is the local `.tar.gz` file path: export writes
-the archive there, and import reads it from that path:
+Export the selected knowledge graph to a local archive. Replace
+`<pipeline-id>` with the ID from the list. Set `EXPORT_PATH` to the local
+`.tar.gz` path that export writes to and import reads from.
 
 ```sh
-make export-indexes PIPELINE_RUN_ID=<pipeline-id> \
-  INDEX_BUNDLE=artifacts/indexes/my-index.tar.gz
+make export-knowledge-graphs PIPELINE_RUN_ID=<pipeline-id> \
+  EXPORT_PATH=artifacts/indexes/my-knowledge-graph.tar.gz
 ```
 
-Alternatively, export the latest completed single-repository index by its Git
-slug (owner, repository, and branch). If you omit `INDEX_BUNDLE`, export saves
-the archive under `artifacts/indexes/` and prints its path:
+You can also export the latest completed knowledge graph for a single
+repository by its Git slug (owner, repository, and branch). If you omit
+`EXPORT_PATH`, export saves the archive under `artifacts/indexes/` and prints
+its path.
 
 ```sh
-make export-indexes INDEX_GIT_SLUG=agapebondservant-tic-tac-toe-sample-main
+make export-knowledge-graphs GIT_SLUG=agapebondservant-tic-tac-toe-sample-main
 ```
 
 Example output:
 
 ```text
-Index:     agapebondservant-tic-tac-toe-sample-main
-Type:      Single repository
+Knowledge graph: agapebondservant-tic-tac-toe-sample-main
+Type: Single repository
 Pipeline Run ID: c7e47028-2df8-4a57-a045-9ed3605bcf17
 Namespace: agent-mesh-demo
 
-Index saved to "artifacts/indexes/agapebondservant-tic-tac-toe-sample-main-c7e47028-2df8-4a57-a045-9ed3605bcf17.tar.gz"
+Knowledge graph saved to "artifacts/indexes/agapebondservant-tic-tac-toe-sample-main-c7e47028-2df8-4a57-a045-9ed3605bcf17.tar.gz"
 ```
 
-Pipeline IDs are resolved within the selected project's index experiment. If
-multiple active, completed indexes share a pipeline ID, export selects the newest
-by start time and prints a notice with the number of matches.
+Export looks up pipeline IDs in the selected project's MLflow experiment. If
+multiple active, completed runs share a pipeline ID, export selects the newest
+by start time and prints the number of matches.
 
 Finally, import the archive into the destination project's MLflow instance:
 
 ```sh
-make import-indexes KFP_NAMESPACE=destination-project \
-  INDEX_BUNDLE=artifacts/indexes/my-index.tar.gz
+make import-knowledge-graphs KFP_NAMESPACE=destination-project \
+  EXPORT_PATH=artifacts/indexes/my-knowledge-graph.tar.gz
 ```
 
-Import creates a new internal MLflow run and reports the preserved source pipeline ID. Reimporting the identical bundle reuses its existing imported index unless `INDEX_FORCE=true` is supplied.
+Import creates a new MLflow run and reports the original pipeline run ID.
+Importing the same archive again reuses the previously imported knowledge
+graph unless you set `FORCE_IMPORT=true`.
 
 To run analysis in the destination project, use the source repository URL
 and branch along with the pipeline ID reported by the import.
@@ -667,15 +670,15 @@ printed by the command.
 
 1. **Data generation** collects relevant files from the chosen repository,
 
-   converts them to text, and adds metadata for indexing.
-2. **Data indexing** builds a GraphRAG representation of the prepared code.
-3. **Data analysis** queries the index and writes a Markdown migration report.
+   converts them to text, and adds metadata.
+2. **Knowledge graph construction** uses GraphRAG to build a knowledge graph from the prepared code.
+3. **Data analysis** queries the knowledge graph and writes a Markdown migration report.
 
-   Ad hoc queries use that index for further investigation.
+   Ad hoc queries use the same knowledge graph for further investigation.
 
 During data generation, the coding agent runs enrichment skills. These skills
-add findings such as RHEL 10 compatibility issues to the metadata GraphRAG
-indexes. They can also prepare a custom migration report section when you set
+add findings such as RHEL 10 compatibility issues to the metadata GraphRAG uses
+to build the knowledge graph. They can also prepare a custom migration report section when you set
 `ANALYSIS_GOAL` on a full single-repository run, or generate language mappings
 when no supported languages are detected and `ALLOW_DYNAMIC_LANGUAGE_SUPPORT=true`
 is set.
@@ -707,14 +710,14 @@ over inherited environment values and Makefile defaults.
 | `RHOAI_MCP_ENABLED`, `RHOAI_MCP_IMAGE`                                                                                                  | Enable the optional OpenShift AI MCP server and select its image |
 | `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_INSECURE_TLS`, `MLFLOW_TRACKING_AUTH`                                                          | MLflow endpoint, TLS setting, and authentication mode            |
 | `RHOAI_MLFLOW_COST_MONITORING_ENABLED`                                                                                                  | Include model costs in MLflow logging when available            |
-| `ASSET_LOADER`, `INSTALL_PREBUILT_INDEX`, `CUSTOM_EVALUATOR`                                                                           | Asset backend, sample index upload, and evaluator                |
+| `ASSET_LOADER`, `INSTALL_PREBUILT_INDEX`, `CUSTOM_EVALUATOR`                                                                           | Asset backend, sample knowledge graph upload, and evaluator      |
 | `LOGLEVEL`                                                                                                                             | Application logging level                                        |
 | `OTEL_SERVICE_NAME`, `OTEL_NAMESPACE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER`                                                  | Optional tracing resources and exporter                          |
 | `MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT`                                                                                                 | Also export MLflow traces to OpenTelemetry. The Makefile default follows `DEPLOY_OTEL`. |
 | `OTEL_SEMCONV_STABILITY_OPT_IN`                                                                                                        | OpenTelemetry semantic-convention setting                        |
 
 Use `ANALYSIS_GOAL` to request a custom report section in a full
-single-repository run. Use `PIPELINE_RUN_ID` to select an index for
+single-repository run. Use `PIPELINE_RUN_ID` to select a knowledge graph for
 analysis-only runs or exports, and `--pipeline-run-id` for ad hoc queries.
 Run `make help-all` for other Make overrides.
 
@@ -723,7 +726,7 @@ Run `make help-all` for other Make overrides.
 To enrich an analyzed repository with data from a vulnerability scanner,
 dependency analyzer, or other tool, put its JSON output in a `.code_metadata`
 directory at that repository's root. The data-generation stage merges those
-files into its dataset before indexing. Each file must follow the
+files into its dataset before building the knowledge graph. Each file must follow the
 `[code_metadata_schema.json](workflows/examples/code_understanding/assets/schemas/code_metadata_schema.json)`
 schema; fields that do not apply to a tool can be omitted.
 

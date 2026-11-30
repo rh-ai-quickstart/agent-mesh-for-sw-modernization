@@ -6,7 +6,7 @@
 #   ./run_pipelines.sh --single-repo              # trigger single-repo pipeline run
 #   ./run_pipelines.sh                            # trigger multi-repo pipeline run (default)
 #   ./run_pipelines.sh --multi-repo               # trigger multi-repo pipeline run
-#   ./run_pipelines.sh --single-repo --analysis-only  # re-run analysis only (skips data-gen/indexing)
+#   ./run_pipelines.sh --single-repo --analysis-only  # re-run analysis using an existing knowledge graph
 #   ./run_pipelines.sh --multi-repo  --analysis-only  # re-run analysis only (multi-repo)
 #
 # For multi-repo, inject the repo list via the code-understanding-env secret
@@ -34,7 +34,7 @@ Usage: $(basename "$0") [OPTION]...
 Options:
   --single-repo        Trigger single-repo pipeline run (GIT_REPO required)
   --multi-repo         Trigger multi-repo pipeline run (default)
-  --analysis-only      Re-run analysis stage only; skips data-gen and indexing
+  --analysis-only      Generate a report using an existing knowledge graph
                        (PIPELINE_RUN_ID required)
   -h, --help           Show this help message
 

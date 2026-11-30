@@ -103,10 +103,10 @@ local_mlflow_gateway_uri = $(if $(strip $(1)),https://$(strip $(1))/mlflow,$(err
 LOCAL_MLFLOW_TRACKING_URI = $(call local_mlflow_gateway_uri,$(LOCAL_MLFLOW_GATEWAY_HOST))
 unexport LOCAL_MLFLOW_GATEWAY_HOST LOCAL_MLFLOW_TRACKING_URI local_mlflow_gateway_uri
 
-# Local MLflow index transfer
-INDEX_GIT_SLUG                     ?=
-INDEX_BUNDLE                       ?=
-INDEX_FORCE                        ?= false
+# Local MLflow knowledge graph transfer
+GIT_SLUG                           ?=
+EXPORT_PATH                        ?=
+FORCE_IMPORT                       ?= false
 
 SECRET_ENV_VARS := \
 	AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_S3_BUCKET \
@@ -257,11 +257,11 @@ HELM_UPGRADE_ARGS = agent-mesh-for-sw resources/helm \
 	_push-one-image \
 	upload-pipelines \
 	upload-mlflow-assets \
-	upload-prebuilt-index \
-	list-indexes \
-	export-indexes \
-	import-indexes \
-	test-index-transfer \
+	upload-prebuilt-knowledge-graph \
+	list-knowledge-graphs \
+	export-knowledge-graphs \
+	import-knowledge-graphs \
+	test-knowledge-graph-transfer \
 	run-adhoc-query \
 	run-pipelines \
 	deploy-otel \
@@ -282,7 +282,7 @@ help:
 	@echo ""
 	@echo "User tasks:"
 	@echo "  run-pipelines               Submit the configured pipeline run"
-	@echo "                              Add ARGS='--single-repo --analysis-only' to use an existing index"
+	@echo "                              Add ARGS='--single-repo --analysis-only' to use an existing knowledge graph"
 	@echo "  run-adhoc-query             Run an ad hoc code-understanding query"
 	@echo ""
 	@echo "Administrator tasks:"
@@ -290,9 +290,9 @@ help:
 	@echo "  uninstall                   Remove the application stack and PVC-backed data"
 	@echo "  clean-mlflow                Mark quickstart MLflow experiments and runs for deletion"
 	@echo "  deploy-otel                 Deploy OpenTelemetry and Tempo resources when available"
-	@echo "  list-indexes                List completed index runs, including combined indexes"
-	@echo "  export-indexes              Download by INDEX_GIT_SLUG (latest) or PIPELINE_RUN_ID"
-	@echo "  import-indexes              Import a local INDEX_BUNDLE archive"
+	@echo "  list-knowledge-graphs       List completed knowledge graphs, including combined graphs"
+	@echo "  export-knowledge-graphs     Export by GIT_SLUG (latest) or PIPELINE_RUN_ID"
+	@echo "  import-knowledge-graphs     Import a local EXPORT_PATH archive"
 	@echo ""
 	@echo "Run 'make help-all' to list all administrative and development tasks."
 
@@ -321,13 +321,13 @@ help-all:
 	@echo "  deploy-otel                 Deploy OpenTelemetry and Tempo resources when enabled"
 	@echo ""
 	@echo "Testing:"
-	@echo "  test-all                    Run API, UI unit, Playwright, workflow, index transfer, and release tests"
+	@echo "  test-all                    Run API, UI unit, Playwright, workflow, knowledge graph transfer, and release tests"
 	@echo "  test-api                    Run API route and service tests"
 	@echo "  test-ui-unit                Run UI unit tests"
 	@echo "  test-playwright             Test UI submissions with mocked APIs (no cluster)"
 	@echo "  test-workflows              Run workflow pipeline tests"
 	@echo "  test-release                Check release version reading and bumps"
-	@echo "  test-index-transfer         Run index transfer tests"
+	@echo "  test-knowledge-graph-transfer  Run knowledge graph transfer tests"
 	@echo "  test-ui-install             Install Playwright and Chromium for UI smoke tests"
 	@echo "  test-ui-e2e                 Check the deployed console UI with Playwright"
 	@echo "  test-cli-e2e                Run deployed CLI tests (RUN_PIPELINES=true enables pipeline tests)"
@@ -362,13 +362,13 @@ help-all:
 	@echo "Pipelines and assets:"
 	@echo "  upload-pipelines            Upload the Kubeflow pipelines"
 	@echo "  upload-mlflow-assets        Upload MLflow-hosted application assets"
-	@echo "  upload-prebuilt-index       Upload the prebuilt code index"
-	@echo "  list-indexes                List completed indexing runs with IDs and timestamps"
-	@echo "  export-indexes              Export by INDEX_GIT_SLUG or PIPELINE_RUN_ID (exactly one)"
-	@echo "  import-indexes              Import INDEX_BUNDLE into KFP_NAMESPACE"
+	@echo "  upload-prebuilt-knowledge-graph  Upload the prebuilt knowledge graph"
+	@echo "  list-knowledge-graphs       List completed knowledge graphs with run IDs and timestamps"
+	@echo "  export-knowledge-graphs     Export by GIT_SLUG or PIPELINE_RUN_ID (exactly one)"
+	@echo "  import-knowledge-graphs     Import EXPORT_PATH into KFP_NAMESPACE"
 	@echo "  run-adhoc-query             Run an ad hoc code-understanding query"
 	@echo "  run-pipelines               Submit the configured pipeline run"
-	@echo "                              Add --analysis-only to ARGS for a report from an existing index"
+	@echo "                              Add --analysis-only to ARGS for a report from an existing knowledge graph"
 	@echo ""
 	@echo "Console application:"
 	@echo "  apply-console-src           Publish console job scripts"
@@ -399,13 +399,13 @@ help-all:
 	@echo "  PIPELINE_GIT_REPO           Override the repository used by run-pipelines"
 	@echo "  PIPELINE_GIT_BRANCH         Override the branch used by run-pipelines"
 	@echo "  PIPELINE_GIT_REPO_LIST      Override the repository-list file"
-	@echo "  PIPELINE_RUN_ID             Pipeline ID for --analysis-only or index export"
+	@echo "  PIPELINE_RUN_ID             Pipeline ID for --analysis-only or knowledge graph export"
 	@echo "  ANALYSIS_GOAL               Optional analysis goal for a custom report section (--single-repo only)"
 	@echo "  ARGS                        Arguments passed to run-pipelines"
 	@echo "  KFP_NAMESPACE               Namespace used for this project"
-	@echo "  INDEX_GIT_SLUG              Export the latest completed single-repository index"
-	@echo "  INDEX_BUNDLE                Optional export output path; required import archive path"
-	@echo "  INDEX_FORCE                 Import an identical archive again (default: false)"
+	@echo "  GIT_SLUG                    Export the latest completed knowledge graph for one repository"
+	@echo "  EXPORT_PATH                 Optional export output path and required import archive path"
+	@echo "  FORCE_IMPORT                Import an identical archive again (default: false)"
 	@echo "  QUESTION_FILE               Required input file for run-adhoc-query"
 	@echo "  WAIT_TIMEOUT                Resource readiness timeout (default: $(WAIT_TIMEOUT))"
 	@echo "  MODEL_TIMEOUT               Ad-hoc query and model rollout timeout (default: $(MODEL_TIMEOUT))"
@@ -505,7 +505,7 @@ install: _install-preflight
 		$(MAKE) upload-mlflow-assets; \
 	fi
 	@if [ "$(ASSET_LOADER)" = "mlflow" ] && [ "$(INSTALL_PREBUILT_INDEX)" = "true" ]; then \
-		$(MAKE) upload-prebuilt-index; \
+		$(MAKE) upload-prebuilt-knowledge-graph; \
 	fi
 	$(MAKE) upload-pipelines
 
@@ -792,7 +792,7 @@ test-release:
 	@echo "==> Running release tests..."
 	uv run --project . --group test --frozen pytest tests/unit/release
 
-test-all: test-api test-ui-unit test-playwright test-workflows test-index-transfer test-release
+test-all: test-api test-ui-unit test-playwright test-workflows test-knowledge-graph-transfer test-release
 
 test-ui-install:
 	@echo "==> Installing Playwright and Chromium for UI smoke tests..."
@@ -828,8 +828,8 @@ test-ui-e2e:
 	$(MAKE) test-ui-install; \
 	$(E2E_UI_TEST_CMD)
 
-test-index-transfer:
-	@echo "==> Running index transfer tests..."
+test-knowledge-graph-transfer:
+	@echo "==> Running knowledge graph transfer tests..."
 	uv run --project . --group test --frozen pytest tests/unit/index
 
 # ============================================================================
@@ -1091,9 +1091,9 @@ upload-mlflow-assets:
 		--all-containers=true --prefix=true --timestamps=true || true; \
 	[ "$$JOB_EXIT" -eq 0 ] || { echo "Error: MLflow asset upload failed or timed out." >&2; exit "$$JOB_EXIT"; }
 
-upload-prebuilt-index:
+upload-prebuilt-knowledge-graph:
 	@set -e; \
-	echo "==> Uploading prebuilt index..."; \
+	echo "==> Uploading the prebuilt knowledge graph..."; \
 	oc delete job upload-prebuilt-index -n "$(KFP_NAMESPACE)" --ignore-not-found=true \
 		--wait=true --timeout="$(WAIT_TIMEOUT)" >/dev/null; \
 	\
@@ -1108,12 +1108,12 @@ upload-prebuilt-index:
 	JOB_EXIT=0; \
 	oc wait job/upload-prebuilt-index -n "$(KFP_NAMESPACE)" \
 		--for=condition=complete --timeout="$(WAIT_TIMEOUT)" >/dev/null || JOB_EXIT=$$?; \
-	[ "$$JOB_EXIT" -eq 0 ] || { echo "Error: prebuilt-index upload failed or timed out." >&2; exit "$$JOB_EXIT"; }; \
+	[ "$$JOB_EXIT" -eq 0 ] || { echo "Error: prebuilt knowledge graph upload failed or timed out." >&2; exit "$$JOB_EXIT"; }; \
 	JOB_RESULT="$$(oc logs -l job-name=upload-prebuilt-index -n "$(KFP_NAMESPACE)" --tail=1 2>/dev/null || true)"; \
 	case "$$JOB_RESULT" in \
-		*'"outcome": "existing"'*) echo "==> Prebuilt index already installed; skipping." ;; \
-		*'"outcome": "imported"'*) echo "==> Prebuilt index uploaded." ;; \
-		*) echo "==> Prebuilt index upload completed." ;; \
+		*'"outcome": "existing"'*) echo "==> Prebuilt knowledge graph already installed." ;; \
+		*'"outcome": "imported"'*) echo "==> Prebuilt knowledge graph uploaded." ;; \
+		*) echo "==> Prebuilt knowledge graph upload completed." ;; \
 	esac
 
 run-adhoc-query:
@@ -1204,15 +1204,14 @@ run-pipelines:
 clean-mlflow:
 	@LOCAL_MLFLOW_TRACKING_URI="$(LOCAL_MLFLOW_TRACKING_URI)" uv run --project . --frozen python workflows/examples/code_understanding/scripts/cleanup_mlflow.py $(ARGS)
 
-list-indexes:
+list-knowledge-graphs:
 	@LOCAL_MLFLOW_TRACKING_URI="$(LOCAL_MLFLOW_TRACKING_URI)" uv run --project . --frozen python workflows/examples/code_understanding/scripts/transfer_index.py list
 
-export-indexes:
+export-knowledge-graphs:
 	@LOCAL_MLFLOW_TRACKING_URI="$(LOCAL_MLFLOW_TRACKING_URI)" uv run --quiet --project . --frozen python workflows/examples/code_understanding/scripts/transfer_index.py export
 
-import-indexes:
+import-knowledge-graphs:
 	@LOCAL_MLFLOW_TRACKING_URI="$(LOCAL_MLFLOW_TRACKING_URI)" uv run --project . --frozen python workflows/examples/code_understanding/scripts/transfer_index.py import
-
 
 # ============================================================================
 # Observability
