@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Make/CLI entry point for index listing, export, and import."""
+"""List, export, and import knowledge graphs."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ def print_indexes(result: dict) -> None:
     """Display repository identities and pipeline run IDs for copying."""
     indexes = result["indexes"]
     if not indexes:
-        print(f"No completed indexes found in {result['namespace']}.")
+        print(f"No completed knowledge graphs found in {result['namespace']}.")
         return
     headers = (
-        "Repository / Index",
+        "Repository / Knowledge graph",
         "Type",
         "Uploaded",
         "Latest",
@@ -39,7 +39,7 @@ def print_indexes(result: dict) -> None:
         started = index["start_time"]
         rows.append(
             (
-                "Combined index" if index["multi_repo"] else index["git_slug"],
+                "Combined knowledge graph" if index["multi_repo"] else index["git_slug"],
                 "Combined" if index["multi_repo"] else "Single",
                 "yes" if index["uploaded"] else "-",
                 "yes" if index["latest"] else "-",
@@ -58,29 +58,30 @@ def print_indexes(result: dict) -> None:
     def line(row):
         return "  ".join(value.ljust(width) for value, width in zip(row, widths)).rstrip()
 
-    print(f"Indexes in {result['namespace']} ({len(indexes)})\n")
+    print(f"Knowledge graphs in {result['namespace']} ({len(indexes)})\n")
     print(line(headers))
     print(line(tuple("-" * width for width in widths)))
     for row in rows:
         print(line(row))
     if any(not index["pipeline_run_id"] for index in indexes):
         print(
-            "\nOlder indexes with an unavailable pipeline run ID cannot be selected by "
-            "PIPELINE_RUN_ID. Export by INDEX_GIT_SLUG with an explicit INDEX_BUNDLE."
+            "\nFor an older knowledge graph without a pipeline run ID, "
+            "export by GIT_SLUG with an explicit EXPORT_PATH."
         )
 
 
 def print_export(result: dict) -> None:
     if result["matching_indexes"] > 1:
         print(
-            f"Found {result['matching_indexes']} completed indexes for pipeline run ID "
-            f"{result['pipeline_run_id']}; exporting the latest by start time.\n"
+            f"Found {result['matching_indexes']} completed knowledge graphs for pipeline run ID "
+            f"{result['pipeline_run_id']}. Exporting the latest by start time.\n"
         )
-    print(f"Index:     {'Combined index' if result['multi_repo'] else result['git_slug']}")
-    print(f"Type:      {'Combined' if result['multi_repo'] else 'Single repository'}")
+    label = "Combined knowledge graph" if result["multi_repo"] else result["git_slug"]
+    print(f"Knowledge graph: {label}")
+    print(f"Type: {'Combined' if result['multi_repo'] else 'Single repository'}")
     print(f"Pipeline Run ID: {result['pipeline_run_id'] or 'unavailable'}")
     print(f"Namespace: {result['namespace']}")
-    print(f"\nIndex saved to \"{result['bundle_path']}\"")
+    print(f"\nKnowledge graph saved to \"{result['bundle_path']}\"")
 
 
 @contextmanager
@@ -103,12 +104,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         command = commands.add_parser(operation)
         if operation == "export":
             selectors = command.add_mutually_exclusive_group()
-            selectors.add_argument("--git-slug", default=os.getenv("INDEX_GIT_SLUG") or None)
+            selectors.add_argument("--git-slug", default=os.getenv("GIT_SLUG") or None)
             selectors.add_argument(
                 "--pipeline-run-id", default=os.getenv("PIPELINE_RUN_ID") or None
             )
         if operation in {"export", "import"}:
-            command.add_argument("--bundle", type=Path, default=os.getenv("INDEX_BUNDLE") or None)
+            command.add_argument("--bundle", type=Path, default=os.getenv("EXPORT_PATH") or None)
         if operation == "import":
             command.add_argument("--force", action="store_true")
             command.add_argument(
@@ -120,13 +121,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if not args.namespace or not args.namespace.strip():
         parser.error("KFP_NAMESPACE is required")
     if args.operation == "export" and bool(args.git_slug) == bool(args.pipeline_run_id):
-        parser.error("Supply exactly one of INDEX_GIT_SLUG or PIPELINE_RUN_ID")
+        parser.error("Supply exactly one of GIT_SLUG or PIPELINE_RUN_ID")
     if args.operation == "import":
         if not args.bundle:
-            parser.error("INDEX_BUNDLE or --bundle is required for import")
-        force = os.getenv("INDEX_FORCE", "false").lower()
+            parser.error("EXPORT_PATH or --bundle is required for import")
+        force = os.getenv("FORCE_IMPORT", "false").lower()
         if force not in {"true", "false"}:
-            parser.error("INDEX_FORCE must be true or false")
+            parser.error("FORCE_IMPORT must be true or false")
         args.force = args.force or force == "true"
     return args
 
@@ -165,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = transfer.import_index(args.bundle, args.force, args.pipeline_run_id)
     except Exception as exc:
-        logging.error("Index %s failed: %s", args.operation, exc)
+        logging.error("Knowledge graph %s failed: %s", args.operation, exc)
         if args.operation == "import":
             print(json.dumps({"operation": args.operation, "outcome": "error", "error": str(exc)}))
         return 1
@@ -182,8 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         if not result["pipeline_run_id"]:
             public_result["message"] = (
-                "Pipeline run ID is unavailable for this older index; "
-                "it cannot be selected by PIPELINE_RUN_ID."
+                "Pipeline run ID is unavailable for this older knowledge graph."
             )
         print(json.dumps(public_result))
     return 0

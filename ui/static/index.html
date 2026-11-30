@@ -1619,7 +1619,7 @@
           </div>
         </td>
         <td><div style="display:flex;align-items:center;gap:0.4rem"><span class="cu-job-dot ${esc(run.status)}"></span><span class="cu-muted" style="font-size:0.85rem">${repoCell}</span></div></td>
-        <td><span class="cu-chip ${run.uploaded ? "uploaded" : succeeded ? "indexed" : (run.status === "Failed" || run.status === "Cancelled") ? "failed" : ""}">${run.uploaded ? "Uploaded" : esc(run.status)}</span></td>
+        <td><span class="cu-chip ${run.uploaded ? "uploaded" : succeeded ? "indexed" : (run.status === "Failed" || run.status === "Cancelled") ? "failed" : ""}">${run.uploaded ? "uploaded" : esc(run.status)}</span></td>
         <td><span class="cu-muted" style="font-size:0.8rem">${started}</span></td>
         <td style="text-align:center">${succeeded ? `<button type="button" class="cu-btn-icon cu-run-chat" data-git-repo="${esc(run.git_repo || '')}" data-git-branch="${esc(run.git_branch || '')}" data-git-slug="${esc(run.git_slug || '')}" data-multi-repo="${isMulti}" data-run-title="${esc(title)}" data-run-name="${esc(run.name || '')}" data-run-id="${esc(run.run_id || '')}" data-tooltip="Explore code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>` : ""}</td>
       </tr>`;
@@ -1712,8 +1712,8 @@
         const uploaded = uploadedIndexes.some((i) => !i.multi_repo && i.git_slug === repoSlug);
         const chips = [
           `<span class="cu-chip">${esc(r.git_branch)}</span>`,
-          indexed ? '<span class="cu-chip indexed">indexed</span>' : "",
-          uploaded ? '<span class="cu-chip uploaded">Uploaded</span>' : "",
+          indexed ? '<span class="cu-chip indexed">analyzed</span>' : "",
+          uploaded ? '<span class="cu-chip uploaded">uploaded</span>' : "",
         ].join("");
         return `<label class="cu-repo">
           <input class="cu-check" type="checkbox" data-key="${esc(key)}" ${state.selected.has(key) ? "checked" : ""}/>
@@ -1737,9 +1737,9 @@
             data-rerun="${rerun ? esc(JSON.stringify(rerun)) : ""}"${rerun ? "" : " disabled"}>Re-run</button>`;
           return `<div class="cu-repo">
             <span></span>
-            <span class="cu-repo-title">${esc(i.multi_repo ? "Combined multi-repo index" : i.git_slug)}</span>
+            <span class="cu-repo-title">${esc(i.multi_repo ? "Combined knowledge graph" : i.git_slug)}</span>
             <span class="cu-chips">
-              <span class="cu-chip uploaded">Uploaded</span>
+              <span class="cu-chip uploaded">uploaded</span>
               ${rerunButton}
             </span>
           </div>`;
@@ -2149,7 +2149,7 @@
         const mode = document.querySelector('input[name="rerun-mode"]:checked').value;
         $("rerun-description").textContent = mode === "scratch"
           ? "Regenerates the knowledge graph from scratch."
-          : "Generates an analysis report using the existing index.";
+          : "Generates an analysis report using the existing knowledge graph.";
       });
     });
     // Rerun modal close
@@ -2263,7 +2263,7 @@
       $("report-viewer-title").textContent = "";
       $("report-viewer-subtitle").textContent = "";
       $("report-viewer-content").innerHTML = "";
-      setThinking({ kind: "pipeline", label: "Running pipeline", status: "Submitting indexing job…" });
+      setThinking({ kind: "pipeline", label: "Running pipeline", status: "Submitting analysis pipeline…" });
       try {
         const submittedRepos = selectedRepos();
         const analysisGoal = ($("analysis-goal").value || "").trim();

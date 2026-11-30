@@ -45,7 +45,7 @@ def test_uploaded_indexes_appended_as_synthetic_entries():
     assert len(runs) == 2
     synthetic = runs[1]
     assert synthetic["run_id"] == "uploaded-123"
-    assert synthetic["name"] == "Uploaded index: repo-main"
+    assert synthetic["name"] == "Uploaded knowledge graph: repo-main"
     assert synthetic["status"] == "Succeeded"
     assert synthetic["uploaded"] is True
     assert synthetic["source_pipeline_run_id"] == "uploaded-123"

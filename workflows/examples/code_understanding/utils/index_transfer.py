@@ -45,7 +45,7 @@ def _safe_path(value: str) -> str:
 
 def _index_identity(tags: dict) -> tuple[str, bool, str]:
     if tags.get("category") != "indexing":
-        raise IndexTransferError("Run must have category=indexing")
+        raise IndexTransferError("A knowledge graph run must have the category=indexing tag")
     combined = str(tags.get("multi_repo", "")).lower()
     if combined not in {"true", "false"}:
         raise IndexTransferError("Run must have multi_repo=true or false")
@@ -160,7 +160,7 @@ def _local_files(directory: Path, max_bytes: int) -> dict[str, int]:
 
 def _require_index(files: dict[str, int], artifact_path: str) -> None:
     if not any(path.startswith(artifact_path + "/") and size > 0 for path, size in files.items()):
-        raise IndexTransferError(f"Missing or empty index directory: {artifact_path}")
+        raise IndexTransferError(f"Missing or empty knowledge graph directory: {artifact_path}")
 
 
 def _extract_bundle(bundle: Path, directory: Path, max_bytes: int) -> None:
@@ -283,7 +283,7 @@ class IndexTransfer:
                 try:
                     indexes.append(self._describe(run, experiment.experiment_id))
                 except IndexTransferError as exc:
-                    LOG.warning("Skipping ineligible index: %s", exc)
+                    LOG.warning("Skipping ineligible knowledge graph: %s", exc)
         indexes.sort(key=lambda index: (-(index["start_time"] or 0), index["run_id"]))
         seen = set()
         for index in indexes:
@@ -300,7 +300,7 @@ class IndexTransfer:
 
     def _select(self, git_slug: str | None, pipeline_run_id: str | None) -> dict:
         if bool(git_slug) == bool(pipeline_run_id):
-            raise IndexTransferError("Supply exactly one of INDEX_GIT_SLUG or PIPELINE_RUN_ID")
+            raise IndexTransferError("Supply exactly one of GIT_SLUG or PIPELINE_RUN_ID")
         experiment = self._experiment()
         if not experiment:
             raise IndexTransferError(f"Experiment does not exist: {self.experiment_name}")
@@ -309,7 +309,8 @@ class IndexTransfer:
             matches = [index for index in indexes if index["pipeline_run_id"] == pipeline_run_id]
             if not matches:
                 raise IndexTransferError(
-                    f"No active, completed indexing run for pipeline run ID {pipeline_run_id!r} "
+                    "No active, completed knowledge graph run "
+                    f"for pipeline run ID {pipeline_run_id!r} "
                     f"in {self.experiment_name}"
                 )
             return {**matches[0], "matching_indexes": len(matches)}
@@ -317,7 +318,9 @@ class IndexTransfer:
         for index in indexes:
             if index["git_slug"] == git_slug and not index["multi_repo"]:
                 return index
-        raise IndexTransferError(f"No completed single-repository index for slug {git_slug!r}")
+        raise IndexTransferError(
+            f"No completed single-repository knowledge graph for slug {git_slug!r}"
+        )
 
     def _remote_files(self, run_id: str) -> dict[str, int]:
         files = {}
@@ -358,8 +361,8 @@ class IndexTransfer:
         if bundle is None:
             if not pipeline_run_id:
                 raise IndexTransferError(
-                    "Pipeline run ID is unavailable for this older index. "
-                    "Supply INDEX_BUNDLE or --bundle to export by repository slug."
+                    "Pipeline run ID is unavailable for this older knowledge graph. "
+                    "Supply EXPORT_PATH or --bundle to export by repository slug."
                 )
             _safe_path(pipeline_run_id)
             if "/" in pipeline_run_id:

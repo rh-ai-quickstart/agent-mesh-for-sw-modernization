@@ -105,7 +105,7 @@ class AnalysisPipeline:
 
         graphrag_source_path = os.getenv("KFP_DATA_INDEXING_OUTPUT_PATH", "graph_rag_app/source")
 
-        logging.info("Downloading multi-repo GraphRAG index...")
+        logging.info("Downloading the combined knowledge graph...")
         DependencyAnalyzer.download_graphrag_directory(
             download_dir=graphrag_source_path,
             git_slug="",
@@ -160,9 +160,9 @@ class AnalysisPipeline:
             msg = (
                 "Could not perform query: "
                 + (
-                    "no multi-repository index was found"
+                    "no multi-repository knowledge graph was found"
                     if use_multi_repo
-                    else f"no index was found (git_repo='{git_repo}')"
+                    else f"no knowledge graph was found (git_repo='{git_repo}')"
                 )
                 + ". Maybe you need to generate it first?"
             )

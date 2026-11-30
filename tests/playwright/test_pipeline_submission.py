@@ -30,7 +30,7 @@ QUERYABLE = [
         "git_repo": "",
         "git_branch": "main",
         "key": "__multi_repo__",
-        "label": "Combined multi-repo index",
+        "label": "Combined knowledge graph",
         "use_global": True,
         "kfp_run_id": "kfp-run-combined",
     }
@@ -153,7 +153,7 @@ def test_uploaded_index_can_rerun_report(page: Page, mock_console, tab):
             {
                 "run_id": index["kfp_run_id"],
                 "git_slug": index["git_slug"],
-                "name": "Uploaded index",
+                "name": "Uploaded knowledge graph",
                 "status": "Succeeded",
                 "uploaded": True,
                 "source_pipeline_run_id": index["kfp_run_id"],
@@ -162,10 +162,11 @@ def test_uploaded_index_can_rerun_report(page: Page, mock_console, tab):
     )
     if tab == "repos":
         row = page.locator("#repo-list .cu-repo").filter(has_text=index["git_slug"])
-        expect(row.get_by_text("Uploaded", exact=True)).to_be_visible()
+        expect(row.get_by_text("uploaded", exact=True)).to_be_visible()
         row.get_by_role("button", name="Re-run").click()
     else:
         page.locator('.cu-nav-item[data-tab="runs"]').click()
+        expect(page.locator("#run-list").get_by_text("uploaded", exact=True)).to_be_visible()
         page.locator(".cu-run-select").check()
         expect(page.locator("#run-view-report")).to_be_disabled()
         page.locator("#run-rerun").click()
@@ -191,7 +192,7 @@ def test_combined_upload_is_visible_without_rerun(page: Page, mock_console):
         runs=[
             {
                 "run_id": "source-kfp-run",
-                "name": "Uploaded index",
+                "name": "Uploaded knowledge graph",
                 "status": "Succeeded",
                 "uploaded": True,
                 "source_pipeline_run_id": "source-kfp-run",
@@ -199,8 +200,8 @@ def test_combined_upload_is_visible_without_rerun(page: Page, mock_console):
             },
         ],
     )
-    row = page.locator("#repo-list .cu-repo").filter(has_text="Combined multi-repo index")
-    expect(row.get_by_text("Uploaded", exact=True)).to_be_visible()
+    row = page.locator("#repo-list .cu-repo").filter(has_text="Combined knowledge graph")
+    expect(row.get_by_text("uploaded", exact=True)).to_be_visible()
     expect(row.get_by_role("button", name="Re-run")).to_have_count(0)
     page.locator('.cu-nav-item[data-tab="runs"]').click()
     page.locator(".cu-run-select").check()
@@ -213,7 +214,7 @@ def test_uploaded_index_without_source_run_id_cannot_rerun(page: Page, mock_cons
             {
                 "run_id": "mlflow-upload",
                 "git_slug": "example-one-develop",
-                "name": "Uploaded index",
+                "name": "Uploaded knowledge graph",
                 "status": "Succeeded",
                 "uploaded": True,
                 "source_pipeline_run_id": "",
@@ -243,7 +244,8 @@ def test_uploaded_index_marks_existing_catalog_row_without_duplicating_it(
     )
     rows = page.locator("#repo-list .cu-repo")
     expect(rows).to_have_count(len(REPOS))
-    expect(rows.first.get_by_text("Uploaded", exact=True)).to_be_visible()
+    expect(rows.first.get_by_text("analyzed", exact=True)).to_be_visible()
+    expect(rows.first.get_by_text("uploaded", exact=True)).to_be_visible()
 
 
 @pytest.mark.parametrize("mode", ["scratch", "report"])
