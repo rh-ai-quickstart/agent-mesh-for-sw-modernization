@@ -16,22 +16,24 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [Required user permissions](#required-user-permissions)
 - [Deploy](#deploy)
   - [1. Clone the repository](#1-clone-the-repository)
-  - [2. Prepare the model endpoints](#2-prepare-the-model-endpoints)
-  - [3. Configure the environment](#3-configure-the-environment)
-  - [4. Install on OpenShift AI](#4-install-on-openshift-ai)
-  - [5. Ask a question using the prebuilt index](#5-ask-a-question-using-the-prebuilt-index)
-  - [6. Generate a migration report using the prebuilt index](#6-generate-a-migration-report-using-the-prebuilt-index)
-  - [7. Run your first full code analysis](#7-run-your-first-full-code-analysis)
-    - [7.1 Analyze the sample repository](#71-analyze-the-sample-repository)
-    - [7.2 Review the modernization results](#72-review-the-modernization-results)
-    - [7.3 Ask questions about the code](#73-ask-questions-about-the-code)
-  - [8. Analyze multiple repositories](#8-analyze-multiple-repositories)
-  - [9. Analyze your own repositories](#9-analyze-your-own-repositories)
-  - [10. Explore the optional console](#10-explore-the-optional-console)
-  - [11. What you've accomplished](#11-what-youve-accomplished)
-  - [12. Exporting and Importing your indexes (Optional)](#12-exporting-and-importing-your-indexes-optional)
-  - [13. Explore traces with MLflow (Optional)](#13-explore-traces-with-mlflow-optional)
-  - [14. Delete](#14-delete)
+  - [2. Configure the environment](#2-configure-the-environment)
+  - [3. Install on OpenShift AI](#3-install-on-openshift-ai)
+  - [4. Ask a question using the prebuilt index](#4-ask-a-question-using-the-prebuilt-index)
+  - [5. Generate a migration report using the prebuilt index](#5-generate-a-migration-report-using-the-prebuilt-index)
+    - [5.1 Submit the analysis-only run](#51-submit-the-analysis-only-run)
+    - [5.2 Check the run in OpenShift AI](#52-check-the-run-in-openshift-ai)
+    - [5.3 Open and review the report in MLflow](#53-open-and-review-the-report-in-mlflow)
+  - [6. Run your first full code analysis](#6-run-your-first-full-code-analysis)
+    - [6.1 Analyze the sample repository](#61-analyze-the-sample-repository)
+    - [6.2 Review the modernization results](#62-review-the-modernization-results)
+    - [6.3 Ask questions about the code](#63-ask-questions-about-the-code)
+  - [7. Analyze multiple repositories](#7-analyze-multiple-repositories)
+  - [8. Analyze your own repositories](#8-analyze-your-own-repositories)
+  - [9. Explore the optional console](#9-explore-the-optional-console)
+  - [10. What you've accomplished](#10-what-youve-accomplished)
+  - [11. Exporting and Importing your indexes (Optional)](#11-exporting-and-importing-your-indexes-optional)
+  - [12. Explore traces with MLflow (Optional)](#12-explore-traces-with-mlflow-optional)
+  - [13. Delete](#13-delete)
 - [Reference](#reference)
   - [How the workflow works](#how-the-workflow-works)
   - [Configuration variables](#configuration-variables)
@@ -106,15 +108,17 @@ The architecture illustrates the path from raw source code through automated dat
 
 ### Minimum hardware requirements
 
-| Resource           | Minimum or example                                                  | Used for                                          |
-| ------------------ | ------------------------------------------------------------------- | ------------------------------------------------- |
-| CPU and memory     | 8+ vCPUs and 24+ GiB RAM                                            | Quickstart workloads, separate from model serving |
-| Persistent storage | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC | S4-backed S3-compatible object storage            |
-| NVIDIA L40S GPU    | 1, if hosting the example `gpt-oss-120b` endpoint                   | GraphRAG chat model                               |
-| NVIDIA L40S GPU    | 1, if hosting the example `e5-mistral-7b-instruct` endpoint         | Embedding model                                   |
+| Resource                         | Minimum or example                                                  | Used for                                          |
+| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
+| CPU and memory                   | 8+ vCPUs and 24+ GiB RAM                                            | Quickstart workloads, separate from model serving |
+| Persistent storage               | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC | S4-backed S3-compatible object storage            |
+| GPU for GraphRAG chat (optional) | 1 NVIDIA H100 80 GB for the sample `gpt-oss-120b` deployment        | Self-hosted GraphRAG chat model                   |
+| GPU for embeddings               | 1 NVIDIA A10G for `e5-mistral-7b-instruct`                          | Bundled embedding model                           |
+| GPU for the coding agent         | 1 NVIDIA A10G for Qwen or 1 NVIDIA L40S for Muse Glimmer            | Bundled tool-calling coding agent                 |
 
-If you use existing OpenAI-compatible model endpoints, their GPUs do not need
-to be part of the Quickstart cluster.
+The GPUs listed above are only needed for models you deploy on the Quickstart
+cluster. You can use existing OpenAI-compatible endpoints that your workloads
+can reach, including a `gpt-oss-120b` endpoint from Red Hat Model-as-a-Service (MaaS) for the GraphRAG chat model.
 
 ### Minimum software requirements
 
@@ -170,20 +174,7 @@ cd agent-mesh-for-sw-modernization
 Run the remaining commands from this directory. Log in to OpenShift using the
 login command provided by your cluster's web console before installing.
 
-### 2. Prepare the model endpoints
-
-Provide reachable OpenAI-compatible endpoints for the chat and embedding
-roles. These model guides show example deployments:
-
-| Role                | Example                  | Guide                                                                              |
-| ------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
-| GraphRAG chat       | `gpt-oss-120b`           | [Deploy the chat model](resources/models/deploying-gpt-oss-120b.md)                |
-| GraphRAG embeddings | `e5-mistral-7b-instruct` | [Deploy the embedding model](resources/models/deploying-e5-mistral-7b-instruct.md) |
-
-You can have `make install` deploy the bundled embedding model instead of
-supplying an external embedding endpoint.
-
-### 3. Configure the environment
+### 2. Configure the environment
 
 Copy the Make-compatible template and edit `.env`:
 
@@ -191,47 +182,38 @@ Copy the Make-compatible template and edit `.env`:
 cp .env.template .env
 ```
 
-Replace the template placeholders with real values. For this walkthrough, set
-`GIT_REPO=https://github.com/agapebondservant/tic-tac-toe-sample` and
-`GIT_BRANCH=main`. At the minimum, set:
+Replace the template placeholders with real values. At the minimum, set:
 
 - `KFP_NAMESPACE` to the target data science project.
-- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_S3_BUCKET`.
-- `GRAPHRAG_LLM_*` values for the chat endpoint.
-- `EMBED_LLM_*` values for the embedding endpoint. This can be omitted when installing the bundled local model with `DEPLOY_EMBEDDING_MODEL=true`.
-- `GIT_USERNAME` and `GIT_TOKEN` if the analyzed repository or the Quickstart
-source repository requires authentication.
+- `AWS_SECRET_ACCESS_KEY` to a value of your choice. The installer uses it as
+the secret key for the bundled storage service.
+- `GRAPHRAG_LLM_*` for the GraphRAG chat endpoint credentials. Use an existing endpoint or
+[deploy on cluster](resources/models/deploying-gpt-oss-120b.md).
+- `GIT_USERNAME` and `GIT_TOKEN` if the analyzed repository requires authentication.
+
+For the bundled embedding and coding agent models, remove or comment out the
+`EMBED_LLM_*` and `CODE_LLM_*` placeholders so the installer can set their
+defaults. To reuse an existing endpoint, fill in the corresponding settings.
 
 See [Configuration variables](#configuration-variables) for the environment
 settings and common Make overrides.
 
-### 4. Install on OpenShift AI
+### 3. Install on OpenShift AI
 
-Install the Helm release, register workbench images, upload the pipelines, and
-load the sample index:
-
-```sh
-make install
-```
-
-To deploy the bundled
-embedding model during installation, use this command instead:
+This command deploys the OpenShift AI pipeline server, S3-compatible storage,
+the bundled embedding model, and the Qwen coding agent. It also uploads the
+workflow pipelines and loads a sample index into MLflow.
 
 ```sh
-make install DEPLOY_EMBEDDING_MODEL=true
+make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
 ```
 
-To deploy an agent model and use it for the supported agentic tasks, set `AGENT_MODEL` to
-`qwen` or `muse-glimmer` during installation.
+Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer instead.
+Omit either option if its endpoint is already configured in `.env`.
 
-```sh
-make install AGENT_MODEL=qwen
-```
+### 4. Ask a question using the prebuilt index
 
-### 5. Ask a question using the prebuilt index
-
-The default installation uploads a prebuilt index for the sample Tic-Tac-Toe
-repository. You can query it immediately, before running a pipeline:
+You can query the prebuilt Tic-Tac-Toe index before running a pipeline:
 
 ```sh
 wrappers/adhoc.sh \
@@ -245,15 +227,15 @@ The wrapper prints the answer when the query job completes. Example output:
 ```
 ##################ADHOC RESULTS##################
 
-Main Modules in the Tic‑Tac‑Toe Repository  
+Main Modules in the Tic‑Tac‑Toe Repository
 
-Repository URL  
-The source code lives in a single GitHub repository: https://github.com/agapebondservant/tic-tac-toe-sample [Data: Sources (0)]  
+Repository URL
+The source code lives in a single GitHub repository: https://github.com/agapebondservant/tic-tac-toe-sample [Data: Sources (0)]
 
-Package Overview  
-The repository provides a single Python package named **game** (referred to as the GAME package) that implements a complete command‑line Tic‑Tac‑Toe application. The package groups all core functions needed to run the game, making it a self‑contained module that can be executed directly [Data: Entities (1); Relationships (8, 9, 10, 11, 12, 13)]  
+Package Overview
+The repository provides a single Python package named **game** (referred to as the GAME package) that implements a complete command‑line Tic‑Tac‑Toe application. The package groups all core functions needed to run the game, making it a self‑contained module that can be executed directly [Data: Entities (1); Relationships (8, 9, 10, 11, 12, 13)]
 
-Core Functions (Modules)  
+Core Functions (Modules)
 
 1. **PLAY** – The central orchestrator that runs the game loop...
 ```
@@ -261,13 +243,14 @@ Core Functions (Modules)
 The deployed embedding model works with the prebuilt index. If you use a
 different model, its embeddings must match the `intfloat/e5-mistral-7b-instruct`
 embedding space and 4,096 dimensions. Otherwise,
-[rebuild the index](#7-run-your-first-full-code-analysis) with your model.
+[rebuild the index](#6-run-your-first-full-code-analysis) with your model.
 
-### 6. Generate a migration report using the prebuilt index
+### 5. Generate a migration report using the prebuilt index
 
-Use the same prebuilt Tic-Tac-Toe index you queried in section 5 to generate
-a migration report. The command supplies the prebuilt index's run ID as
-`PIPELINE_RUN_ID`.
+#### 5.1 Submit the analysis-only run
+
+This command reuses the prebuilt Tic-Tac-Toe index to generate a migration
+report. It skips data generation and indexing.
 
 ```sh
 make run-pipelines ARGS="--single-repo --analysis-only" \
@@ -276,14 +259,27 @@ make run-pipelines ARGS="--single-repo --analysis-only" \
   PIPELINE_GIT_BRANCH=main
 ```
 
-In your OpenShift AI project's **Develop & train > Pipelines > Runs** view,
-wait for the run to succeed. This run skips data generation and indexing and
-uses the existing index to produce the report.
+#### 5.2 Check the run in OpenShift AI
 
-![Openshift AI analysis only pipeline](docs/images/analysis_only_pipeline.png)
+In the OpenShift web console, open the application launcher. Under
+**OpenShift Self Managed Services**, select **Red Hat OpenShift AI**.
 
-Once the pipeline is marked as completed, you can open the completed run in MLflow and inspect the analysis
-task's Markdown migration report.
+![OpenShift web console application launcher showing MLflow and Red Hat OpenShift AI](docs/images/openshift_application_launcher.png)
+
+In your OpenShift AI project, go to **Develop & train > Pipelines > Runs**.
+Open the new `single_repo_<timestamp>` run and wait for its status to show
+**Complete**.
+
+![Graph tab of the analysis-only run in OpenShift AI](docs/images/analysis_only_pipeline.png)
+
+#### 5.3 Open and review the report in MLflow
+
+Return to the application launcher and select **MLflow**. Select your project
+workspace and open the `<project>/code-refactoring/assets/results`
+experiment, where `<project>` is your `KFP_NAMESPACE`.
+
+Under **Model training**, find the most recent run and open its **Artifacts** tab. Under
+`results/pipelines/agapebondservant-tic-tac-toe-sample-main/`, select the newly generated migration report.
 
 ![Analysis only MLflow report](docs/images/analysis_only_mlflow_report.png)
 
@@ -292,12 +288,12 @@ its suggested migration order with the sample source code. To download the
 report from the optional Code Understanding console, select the completed run
 in **Runs** and click **Download Report**.
 
-The report gives you a starting point for discussion, not an automatic code  
+The report gives you a starting point for discussion, not an automatic code
 change.
 
-### 7. Run your first full code analysis
+### 6. Run your first full code analysis
 
-#### 7.1 Analyze the sample repository
+#### 6.1 Analyze the sample repository
 
 To analyze the sample Tic-Tac-Toe repository from scratch, submit its
 single-repository pipeline. This run generates data and builds a new index
@@ -309,7 +305,7 @@ make run-pipelines ARGS="--single-repo" \
   PIPELINE_GIT_BRANCH=main
 ```
 
-Optionally, for single-repository pipelines, you can include the ANALYSIS_GOAL
+Optionally, for single-repository pipelines, you can include the `ANALYSIS_GOAL`
 setting to indicate a specific goal that the analysis should focus on.
 **Note:** Analysis goals are only supported in KFP mode (not local execution).
 For example:
@@ -318,19 +314,11 @@ For example:
 make run-pipelines ARGS="--single-repo" \
   PIPELINE_GIT_REPO=https://github.com/agapebondservant/tic-tac-toe-sample \
   PIPELINE_GIT_BRANCH=main \
-  ANALYSIS_GOAL="Migrate this repository to a modern Python application deployed on Openshift."
+  ANALYSIS_GOAL="Migrate this repository to a modern Rust application deployed on Openshift."
 ```
 
-The command submits a run named `single_repo_<timestamp>`. After submission,
-`make run-pipelines` prints the pipeline run ID at the end of its output.
-
-```text
-✅ Submitted: SUCCESS
-==> Pipeline run ID: <the pipeline-run-id>
-```
-
-In OpenShift AI, go to **Develop & train > Pipelines > Runs** and wait for the
-run to succeed.
+In OpenShift AI, go to **Develop & train > Pipelines > Runs**, open the new
+`single_repo_<timestamp>` run, and wait for it to succeed.
 
 ![Openshift AI single repo pipeline](docs/images/single_repo_pipeline.png)
 
@@ -338,23 +326,22 @@ This step can take a while. GraphRAG indexing is compute-intensive, and the
 run time depends on the repository size and the resources available to the
 pipeline.
 
-To generate another report from this index later, use the printed run ID as
-`PIPELINE_RUN_ID` in the
-[analysis-only command](#6-generate-a-migration-report-using-the-prebuilt-index).
-You can also find the ID in OpenShift AI. Open the completed run and copy
-**Run ID** from the **Details** tab.
+To generate another report from this index later, set `PIPELINE_RUN_ID` in the
+[analysis-only command](#5-generate-a-migration-report-using-the-prebuilt-index)
+to the ID returned by `make run-pipelines` or the **Run ID** shown on the
+completed run's **Details** tab.
 
 ![Details tab of a completed OpenShift AI single-repository run showing the Run ID](docs/images/single_repo_run_details.png)
 
-#### 7.2 Review the modernization results
+#### 6.2 Review the modernization results
 
 ![Single-repo MLflow report](docs/images/single_repo_mlflow_report.png)
 
-Open the completed run in MLflow and inspect the analysis
-task's Markdown migration report. It should look similar to the one generated by the analysis-only pipeline. If the run fails, inspect the failed pipeline task before moving to
-the query step.
+Follow the [MLflow steps](#53-open-and-review-the-report-in-mlflow) to open
+the Markdown migration report. If the run fails, inspect the failed pipeline
+task before moving to the query step.
 
-#### 7.3 Ask questions about the code
+#### 6.3 Ask questions about the code
 
 Query the latest index for the sample repository and branch.
 
@@ -368,42 +355,38 @@ wrappers/adhoc.sh \
 To query a specific index, add `--pipeline-run-id '<full-run-id>'` using the
 ID of the full pipeline run that built it.
 
-The wrapper submits a query job and prints its answer when the job completes.
-Try another question, such as which modules depend on a component you plan to
-replace.
-
-Expected output:
+The wrapper submits a query job and prints its answer when the job completes. Example output:
 
 ```
 ##################ADHOC RESULTS##################
 
-Investigation Priorities and Rationale  
+Investigation Priorities and Rationale
 
-The Tic‑Tac‑Toe codebase is organized as a single GAME package that contains all of the functional components needed to run the game.  Because the package is tightly coupled, the most effective way to understand and assess the system is to start with the components that have the highest centrality and the greatest impact on overall behavior.  
+The Tic‑Tac‑Toe codebase is organized as a single GAME package that contains all of the functional components needed to run the game.  Because the package is tightly coupled, the most effective way to understand and assess the system is to start with the components that have the highest centrality and the greatest impact on overall behavior.
 
 1. **PLAY (the orchestrator)** – PLAY is the entry point and drives the entire game loop.  It initializes the board, alternates turns, calls the move‑generation routines, updates the display, and checks for win or draw conditions.  It also...
 ```
 
-If the response indicates that the knowledge graph did not contain enough 
-information to answer a query, you can run an **enhanced query**. Pass 
+If the response indicates that the knowledge graph did not contain enough
+information to answer a query, you can run an **enhanced query**. Pass
 `--enhanced` to supplement the knowledge graph's data with the LLM's internal knowledge:
 
 ```sh
 ./wrappers/adhoc.sh \
-  "What are the common security vulnerabilities in Spring Boot applications like this one?" \
+  "What are the common security vulnerabilities in Python applications like this one?" \
   --git-repo https://github.com/agapebondservant/tic-tac-toe-sample \
   --git-branch main \
   --enhanced
 ```
 
-Because of the nature of LLM generation tasks, enhanced queries carry a higher 
-risk of hallucination than purely graph-grounded answers. This approach should only 
+Because of the nature of LLM generation tasks, enhanced queries carry a higher
+risk of hallucination than purely graph-grounded answers. This approach should only
 be used when the question's scope goes beyond what was captured during indexing
 — for example, asking about industry best practices, comparing the codebase to
 external frameworks, or requesting migration guidance that depends on knowledge
-of target platforms. 
+of target platforms.
 
-### 8. Analyze multiple repositories
+### 7. Analyze multiple repositories
 
 You can run the same pipeline on multiple repositories to build a combined
 index and compare dependencies that may affect migration order.
@@ -451,16 +434,16 @@ Example output:
 
 **Shared Dependencies and Migration Order**
 
-**Repositories and URLs**  
-- **northpolesouthern‑train** – https://github.com/kfrankli/northpolesouthern-train  
-- **northpolesouthern‑timetable** – https://github.com/kfrankli/northpolesouthern-timetable  
+**Repositories and URLs**
+- **northpolesouthern‑train** – https://github.com/kfrankli/northpolesouthern-train
+- **northpolesouthern‑timetable** – https://github.com/kfrankli/northpolesouthern-timetable
 
-**Dependency that determines migration order**  
-- The timetable code (`TIMETABLEAPP`) invokes `TRAINCATALOG.getTrains()`. This method constructs `Train` objects from the `Train` class defined in the **northpolesouthern‑train** repository. Consequently, the timetable repository has a hard‑coded compile‑time and runtime dependency on the train repository.  
+**Dependency that determines migration order**
+- The timetable code (`TIMETABLEAPP`) invokes `TRAINCATALOG.getTrains()`. This method constructs `Train` objects from the `Train` class defined in the **northpolesouthern‑train** repository. Consequently, the timetable repository has a hard‑coded compile‑time and runtime dependency on the train repository.
 - **Migration sequence:** the **northpolesouthern‑train** repository must be built or migrated before the **northpolesouthern‑timetable** repository can be compiled or executed...
 ```
 
-### 9. Analyze your own repositories
+### 8. Analyze your own repositories
 
 For a single-repository analysis, set `GIT_REPO` and `GIT_BRANCH` in `.env` to
 your repository URL and branch. For a multi-repository analysis, edit
@@ -474,14 +457,13 @@ make apply-secrets
 make run-pipelines ARGS="--single-repo" # use --multi-repo for a repository list
 ```
 
-After the run succeeds, review its Markdown migration report. To query the
-resulting index, use the single-repository command from section 7.3 or the
-multi-repository command from section 8, depending on the run. The analysis
+After the run succeeds, try reviewing its Markdown migration report and querying the
+resulting index. The analysis
 reads source code and does not modify your repositories.
 
-### 10. Explore the optional console
+### 9. Explore the optional console
 
-#### 10.1 Deploying the console
+#### 9.1 Deploying the console
 
 The standalone Code Understanding console offers a visual way to select
 repositories, start analysis, inspect reports, and ask questions. Deploy it
@@ -498,7 +480,7 @@ OpenShift 4.21 or later and cluster-wide console permissions. The
 `make deploy-console-plugin` target deploys and enables the plugin, then
 prints its URL.
 
-#### 10.2 Select repositories and start an analysis
+#### 9.2 Select repositories and start an analysis
 
 In **Repositories**, choose one repository for a focused analysis or select
 multiple repositories for a combined analysis. To add your own, click
@@ -514,7 +496,7 @@ you can track its progress.
 
 ![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
 
-#### 10.3 View reports and re-run analysis
+#### 9.3 View reports and re-run analysis
 
 ![Runs with a completed analysis selected and report actions available](docs/images/console_runs.png)
 
@@ -534,7 +516,7 @@ For a run that supports **Re-run**, choose one of the available modes.
 
 ![Re-run Analysis dialog showing both modes for a completed run](docs/images/console_rerun.png)
 
-#### 10.4 Query the code knowledge graph
+#### 9.4 Query the code knowledge graph
 
 In **Runs**, click the **Explore code** speech-bubble icon on a completed
 run. Choose a sample query or enter your own question and click **Send**.
@@ -543,14 +525,14 @@ repositories.
 
 ![Code knowledge graph query panel for a Tic-Tac-Toe run](docs/images/console_chat.png)
 
-### 11. What you've accomplished
+### 10. What you've accomplished
 
 You have deployed the Code Understanding workflow, run its three pipeline
 stages on a sample repository, examined a migration report, and asked a
 follow-up question grounded in the indexed code. You can now analyze your own
 repository or compare several repositories in one combined index.
 
-### 12. Exporting and Importing your indexes (Optional)
+### 11. Exporting and Importing your indexes (Optional)
 
 This is an admin task for saving completed MLflow indexes locally so you can
 restore them later without running the indexing pipeline again. You can also
@@ -607,12 +589,7 @@ Index saved to "artifacts/indexes/agapebondservant-tic-tac-toe-sample-main-c7e47
 
 Pipeline IDs are resolved within the selected project's index experiment. If
 multiple active, completed indexes share a pipeline ID, export selects the newest
-by start time and prints a notice with the number of matches. Equal start times
-use a stable internal ordering.
-
-Older indexes appear with an `unavailable` pipeline ID. They cannot be selected
-by `PIPELINE_RUN_ID`. To transfer one, use `INDEX_GIT_SLUG` and an explicit
-`INDEX_BUNDLE` path; no pipeline ID is generated for it.
+by start time and prints a notice with the number of matches.
 
 Finally, import the archive into the destination project's MLflow instance:
 
@@ -621,24 +598,19 @@ make import-indexes KFP_NAMESPACE=destination-project \
   INDEX_BUNDLE=artifacts/indexes/my-index.tar.gz
 ```
 
-Import preserves the source pipeline ID and creates a new internal MLflow run.
-The import result reports the pipeline ID; older bundles report it as `null` with
-an explanation. Reimporting the identical bundle reuses its existing imported
-index unless `INDEX_FORCE=true` is supplied.
+Import creates a new internal MLflow run and reports the preserved source pipeline ID. Reimporting the identical bundle reuses its existing imported index unless `INDEX_FORCE=true` is supplied.
 
-Use the listed pipeline ID to run analysis against the index in that project:
+To run analysis in the destination project, use the source repository URL
+and branch along with the pipeline ID reported by the import.
 
 ```sh
-make run-pipelines ARGS="--single-repo --analysis-only" \
-  PIPELINE_GIT_REPO=<repository-url> \
-  PIPELINE_GIT_BRANCH=<branch> \
-  PIPELINE_RUN_ID=<pipeline-id>
+make run-pipelines KFP_NAMESPACE=destination-project ARGS="--single-repo --analysis-only" \
+  PIPELINE_GIT_REPO='<repository-url>' \
+  PIPELINE_GIT_BRANCH='<branch>' \
+  PIPELINE_RUN_ID='<pipeline-id>'
 ```
 
-The direct transfer CLI accepts `export --pipeline-run-id <pipeline-id>` as well.
-MLflow run IDs remain internal to retrieval and the unchanged bundle format.
-
-### 13. Explore traces with MLflow (Optional)
+### 12. Explore traces with MLflow (Optional)
 
 The application uses MLflow tracing to record LLM requests. These traces are
 logged to the `AIP-default` experiment and are available in MLflow without
@@ -659,7 +631,7 @@ This flag deploys an OpenTelemetry Collector and Tempo and enables dual export,
 so traces are sent to both MLflow and Tempo. The Tempo copy can be queried
 using your cluster's tracing tools.
 
-### 14. Delete
+### 13. Delete
 
 When you have finished, run:
 
@@ -681,20 +653,13 @@ make clean-mlflow
 ```
 
 Stop active pipelines and queries first (or run `make uninstall`) to prevent
-them from writing more data during cleanup. In the selected MLflow workspace,
-the target renames each quickstart experiment to `<original-name>-deleted-<experiment-id>`,
-then marks it and its runs for deletion. This includes the telemetry experiment
-(`MLFLOW_EXPERIMENT_NAME`, default `AIP-default`). Renaming frees the original
-names so a later installation or workflow run creates fresh experiments without
-restoring the old data. Other experiments and the MLflow service remain.
+them from writing more data during cleanup.
 
 MLflow experiment deletion is a **soft delete**. Stored artifact files are
 not permanently removed by this target. To reclaim storage, an MLflow
 administrator must run [server-side garbage collection](https://mlflow.org/docs/latest/api_reference/cli.html#mlflow-gc)
 against the server's backend and artifact store, scoped to the experiment IDs
-printed by the command. Previously deleted experiments that still have their
-original names require server-side garbage collection before those names can
-be reused; cleanup reports this condition without restoring them.
+printed by the command.
 
 ## Reference
 
@@ -708,10 +673,12 @@ be reused; cleanup reports this condition without restoring them.
 
    Ad hoc queries use that index for further investigation.
 
-The workflow can use MLflow to store indexes and results and the shared
-`aws-compatible-storage` chart (S4-backed) for S3-compatible storage. A
-multi-repository run produces a combined index and report. OpenTelemetry and
-Tempo can add tracing when enabled.
+During data generation, the coding agent runs enrichment skills. These skills
+add findings such as RHEL 10 compatibility issues to the metadata GraphRAG
+indexes. They can also prepare a custom migration report section when you set
+`ANALYSIS_GOAL` on a full single-repository run, or generate language mappings
+when no supported languages are detected and `ALLOW_DYNAMIC_LANGUAGE_SUPPORT=true`
+is set.
 
 ### Configuration variables
 
@@ -728,7 +695,7 @@ over inherited environment values and Makefile defaults.
 | `EMBED_LLM_TOKEN`, `EMBED_LLM_ID`, `EMBED_LLM_API_BASE`, `EMBED_LLM_PROVIDER`, `EMBED_LLM_PROVIDER_SETTINGS_XML`                       | Embedding model credentials, endpoint, and provider settings     |
 | `GROUND_TRUTH_LLM_TOKEN`, `GROUND_TRUTH_LLM_ID`, `GROUND_TRUTH_LLM_API_BASE`, `GROUND_TRUTH_LLM_PROVIDER`, `GROUND_TRUTH_LLM_THINKING` | Optional ground-truth evaluation model                           |
 | `JUDGE_LLM_TOKEN`, `JUDGE_LLM_ID`, `JUDGE_LLM_API_BASE`, `JUDGE_LLM_PROVIDER`, `JUDGE_LLM_THINKING`                                    | Optional judge evaluation model                                  |
-| `CODE_LLM_TOKEN`, `CODE_LLM_ID`, `CODE_LLM_API_BASE`, `CODE_LLM_PROVIDER`                                                              | Optional coding model                                            |
+| `CODE_LLM_TOKEN`, `CODE_LLM_ID`, `CODE_LLM_API_BASE`, `CODE_LLM_PROVIDER`                                                              | Tool-calling model for data-generation enrichment skills         |
 | `GRAPHRAG_LOCAL_QUERY_SKIP_TLS_VERIFY`                                                                                                   | TLS certificate verification setting for local GraphRAG queries |
 | `ALLOW_DYNAMIC_LANGUAGE_SUPPORT`                                                                                                       | Enable fallback language detection during data generation        |
 | `KFP_NAMESPACE`, `KFP_DATA_GENERATION_OUTPUT_PATH`, `KFP_DATA_INDEXING_OUTPUT_PATH`                                                    | Target project and pipeline data paths                           |
