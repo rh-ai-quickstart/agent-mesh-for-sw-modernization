@@ -34,6 +34,7 @@ PIPELINE_GIT_REPO_LIST	?=
 PIPELINE_RUN_ID     	?=
 DEPLOY_EMBEDDING_MODEL ?= false
 AGENT_MODEL            ?=
+DEPLOY_NOTEBOOKS       ?= false
 DEPLOY_OTEL            ?= false
 # When false, install assumes the project namespace already exists and is
 # provisioned with its required OpenShift AI metadata by an administrator.
@@ -407,6 +408,7 @@ help-all:
 	@echo "  EXPORT_PATH                 Optional export output path and required import archive path"
 	@echo "  FORCE_IMPORT                Import an identical archive again (default: false)"
 	@echo "  QUESTION_FILE               Required input file for run-adhoc-query"
+	@echo "  DEPLOY_NOTEBOOKS            Deploy OpenShift AI workbenches during install (default: false)"
 	@echo "  WAIT_TIMEOUT                Resource readiness timeout (default: $(WAIT_TIMEOUT))"
 	@echo "  MODEL_TIMEOUT               Ad-hoc query and model rollout timeout (default: $(MODEL_TIMEOUT))"
 	@echo ""
@@ -457,7 +459,9 @@ install: _install-preflight
 		--for=create --timeout="$(WAIT_TIMEOUT)" && \
 	oc wait configmap/odh-trusted-ca-bundle -n "$(KFP_NAMESPACE)" \
 		--for=jsonpath='{.data.ca-bundle\.crt}' --timeout="$(WAIT_TIMEOUT)"
-	$(MAKE) prepare-workbench-images
+	@if [ "$(DEPLOY_NOTEBOOKS)" = "true" ]; then \
+		$(MAKE) prepare-workbench-images; \
+	fi
 	@if [ "$(DEPLOY_EMBEDDING_MODEL)" = "true" ]; then \
 		$(MAKE) deploy-embedding-model; \
 	fi
@@ -480,7 +484,7 @@ install: _install-preflight
 		--set "clusterDomain=$(CLUSTER_DOMAIN)" \
 		--set "mlflowGatewayHost=$(GATEWAY_HOST)" \
 		--set imageStreams.enabled=false \
-		--set deployNotebooks=true \
+		--set "deployNotebooks=$(DEPLOY_NOTEBOOKS)" \
 		--set otel.enabled=false \
 		--set rhoaiMcp.enabled=$${RHOAI_MCP_ENABLED:-false} \
 		--set rhoaiMcp.image="$${RHOAI_MCP_IMAGE:-}"; \
