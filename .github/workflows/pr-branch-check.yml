@@ -1,0 +1,35 @@
+name: Pull Request Branch Policy
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  validate-pr-branch:
+    name: Validate PR target branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check target branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          if [[ "$BASE_REF" == dev ]]; then
+            exit 0
+          fi
+
+          if [[ "$BASE_REF" == main && "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]]; then
+            # The release workflow creates dev-<short SHA> at the commit it promotes.
+            if [[ "$HEAD_REF" == dev ||
+                  ( "$HEAD_REF" =~ ^dev-[0-9a-f]{7,40}$ && "$HEAD_SHA" == "${HEAD_REF#dev-}"* ) ]]; then
+              exit 0
+            fi
+          fi
+
+          echo '::error::Change the base branch of this pull request to dev. Only same-repository dev promotions may target main.'
+          exit 1
