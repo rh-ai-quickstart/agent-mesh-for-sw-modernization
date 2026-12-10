@@ -29,7 +29,7 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
     - [6.3 Ask questions about the code](#63-ask-questions-about-the-code)
   - [7. Analyze multiple repositories](#7-analyze-multiple-repositories)
   - [8. Analyze your own repositories](#8-analyze-your-own-repositories)
-  - [9. Explore the optional console](#9-explore-the-optional-console)
+  - [9. Explore the optional GUI](#9-explore-the-optional-gui)
   - [10. What you've accomplished](#10-what-youve-accomplished)
   - [11. Export and import knowledge graphs (Optional)](#11-export-and-import-knowledge-graphs-optional)
   - [12. Explore traces with MLflow (Optional)](#12-explore-traces-with-mlflow-optional)
@@ -86,7 +86,7 @@ Treat the generated migration report and GraphRAG answers as evidence for planni
 - A command-line wrapper for querying a repository's knowledge graph.
 - A prebuilt knowledge graph for the sample Tic-Tac-Toe repository, uploaded by the
 default MLflow-backed installation.
-- An optional web console for selecting repositories, starting runs, viewing
+- An optional web GUI for selecting repositories, starting runs, viewing
 reports, and asking questions.
 - Helm and Make targets for installation, verification, and cleanup.
 
@@ -96,7 +96,7 @@ In this quickstart, you will deploy the workflow, ask a question using the
 uploaded sample knowledge graph, then analyze that repository and inspect its migration
 report.
 You can then repeat the process with your own repository or a list of
-repositories. The console and observability components are optional.
+repositories. The GUI and observability components are optional.
 
 ### Architecture diagrams
 
@@ -110,17 +110,15 @@ Red Hat OpenShift AI.
 
 ### Minimum hardware requirements
 
-| Resource                         | Minimum or example                                                  | Used for                                          |
-| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
-| CPU and memory                   | 8+ vCPUs and 24+ GiB RAM                                            | Quickstart workloads, separate from model serving |
-| Persistent storage               | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC | S4-backed S3-compatible object storage            |
-| GPU for GraphRAG chat (optional) | 1 NVIDIA H100 80 GB for the sample `gpt-oss-120b` deployment        | Self-hosted GraphRAG chat model                   |
-| GPU for embeddings               | 1 NVIDIA A10G for `e5-mistral-7b-instruct`                          | Bundled embedding model                           |
-| GPU for the coding agent         | 1 NVIDIA A10G for Qwen or 1 NVIDIA L40S for Muse Glimmer            | Bundled tool-calling coding agent                 |
+| Resource                            | Minimum or example                                                  | Used for                                          |
+| ----------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
+| CPU and memory                      | 8+ vCPUs and 24+ GiB RAM                                            | Quickstart workloads, separate from model serving |
+| Persistent storage                  | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC | S4-backed S3-compatible object storage            |
+| GPU for GraphRAG chat (optional)    | 1 NVIDIA H100 80 GB for `gpt-oss-120b`                               | GraphRAG chat model                               |
+| GPU for embeddings (optional)       | 1 NVIDIA A10G for `e5-mistral-7b-instruct`                          | Embedding model                                   |
+| GPU for the coding agent (optional) | 1 NVIDIA A10G for `Qwen3.5-9B-FP8` or 1 NVIDIA L40S for `Muse-Glimmer-30B-FP8`            | Tool-calling coding agent                         |
 
-The GPUs listed above are only needed for models you deploy on the Quickstart
-cluster. You can use existing OpenAI-compatible endpoints that your workloads
-can reach, including a `gpt-oss-120b` endpoint from Red Hat Model-as-a-Service (MaaS) for the GraphRAG chat model.
+The GPUs are only required if you deploy the models on the quickstart cluster instead of using external endpoints. The quickstart can optionally deploy the embedding model and the tool-calling coding agent during installation. You can instead point any of the models at an existing OpenAI-compatible endpoint that your cluster can reach, configured in the provided `.env` file.
 
 ### Minimum software requirements
 
@@ -188,30 +186,33 @@ Replace the template placeholders with real values. At the minimum, set:
 
 - `KFP_NAMESPACE` to the target data science project.
 - `AWS_SECRET_ACCESS_KEY` to a value of your choice. The installer uses it as
-the secret key for the bundled storage service.
+the secret key for the storage service.
 - `GRAPHRAG_LLM_*` for the GraphRAG chat endpoint credentials. Use an existing endpoint or
 [deploy on cluster](resources/models/deploying-gpt-oss-120b.md).
 - `GIT_USERNAME` and `GIT_TOKEN` if the analyzed repository requires authentication.
 
-For the bundled embedding and coding agent models, remove or comment out the
-`EMBED_LLM_*` and `CODE_LLM_*` placeholders so the installer can set their
-defaults. To reuse an existing endpoint, fill in the corresponding settings.
+For the embedding and coding agent models deployed during installation, remove or comment out the `EMBED_LLM_*` and `CODE_LLM_*` placeholders so the installer can set their defaults. To point them at existing endpoints instead, fill in the corresponding settings.
 
 See [Configuration variables](#configuration-variables) for the environment
 settings and common Make overrides.
 
 ### 3. Install on OpenShift AI
 
-This command deploys the OpenShift AI pipeline server, S3-compatible storage,
-the bundled embedding model, and the Qwen coding agent. It also uploads the
-workflow pipelines and loads a sample knowledge graph into MLflow.
+```bash
+make install
+```
 
-```sh
+This deploys the OpenShift AI pipeline server and S3-compatible storage,
+uploads the workflow pipelines, and loads a sample knowledge graph into MLflow.
+
+To also deploy the embedding model `e5-mistral-7b-instruct` and the coding agent `Qwen3.5-9B-FP8`, pass the optional flags:
+
+```bash
 make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
 ```
 
-Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer instead.
-Omit either option if its endpoint is already configured in `.env`.
+Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer 30B instead of Qwen3.5 9B.
+Omit either flag if its endpoint is already configured in `.env`.
 
 ### 4. Ask a question using the prebuilt knowledge graph
 
@@ -287,7 +288,7 @@ Under **Model training**, find the most recent run and open its **Artifacts** ta
 
 Look for the components and dependencies the report identifies, then compare
 its suggested migration order with the sample source code. To download the
-report from the optional Code Understanding console, select the completed run
+report from the optional Code Understanding GUI, select the completed run
 in **Runs** and click **Download Report**.
 
 The report gives you a starting point for discussion, not an automatic code
@@ -462,11 +463,11 @@ After the run succeeds, review its Markdown migration report and query the
 resulting knowledge graph. The analysis
 reads source code and does not modify your repositories.
 
-### 9. Explore the optional console
+### 9. Explore the optional GUI
 
-#### 9.1 Deploying the console
+#### 9.1 Deploying the GUI
 
-The standalone Code Understanding console offers a visual way to select
+The standalone Code Understanding GUI offers a visual way to select
 repositories, start analysis, inspect reports, and ask questions. Deploy it
 with the following command.
 
@@ -493,7 +494,7 @@ Click **Analyze** and review your selection in **Confirm Run Analysis**. For a
 single repository, you can expand **Special Outcomes** to specify what the
 report should cover. Click **Start Analysis** to submit the pipeline, which
 prepares the data, builds the knowledge graph, and generates the report.
-The console opens **Runs** so you can track its progress.
+The GUI opens **Runs** so you can track its progress.
 
 ![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
 
@@ -706,7 +707,7 @@ over inherited environment values and Makefile defaults.
 | `KFP_DATA_GENERATION_BASE_IMAGE_NAME`, `KFP_INDEXING_BASE_IMAGE_NAME`, `KFP_ANALYSIS_BASE_IMAGE_NAME`, `KFP_PIPELINE_TOOLS_IMAGE_NAME` | Pipeline image names                                             |
 | `KFP_DATA_GENERATION_BASE_IMAGE_TAG`, `KFP_INDEXING_BASE_IMAGE_TAG`, `KFP_ANALYSIS_BASE_IMAGE_TAG`, `KFP_PIPELINE_TOOLS_IMAGE_TAG`     | Optional image tags; default to `BASE_VERSION`                   |
 | `CONSOLE_APP_IMAGE_NAME`, `CONSOLE_PLUGIN_IMAGE_NAME`, `CONSOLE_IMAGE_TAG`                                                             | Optional console image names and tag                             |
-| `CONSOLE_ROUTE_HOST`                                                                                                                   | Optional fully qualified Route host for the standalone console   |
+| `CONSOLE_ROUTE_HOST`                                                                                                                   | Optional fully qualified Route host for the standalone GUI        |
 | `RHOAI_MCP_ENABLED`, `RHOAI_MCP_IMAGE`                                                                                                  | Enable the optional OpenShift AI MCP server and select its image |
 | `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_INSECURE_TLS`, `MLFLOW_TRACKING_AUTH`                                                          | MLflow endpoint, TLS setting, and authentication mode            |
 | `RHOAI_MLFLOW_COST_MONITORING_ENABLED`                                                                                                  | Include model costs in MLflow logging when available            |
