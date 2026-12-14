@@ -18,13 +18,23 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [1. Clone the repository](#1-clone-the-repository)
   - [2. Configure the environment](#2-configure-the-environment)
   - [3. Install on OpenShift AI](#3-install-on-openshift-ai)
-  - [Run the Code Understanding workflow](#run-the-code-understanding-workflow)
-    - [GUI walkthrough](#gui-walkthrough)
-    - [CLI walkthrough](#cli-walkthrough)
-  - [What you've accomplished](#what-youve-accomplished)
-  - [Export and import knowledge graphs (Optional)](#export-and-import-knowledge-graphs-optional)
-  - [Explore traces with MLflow (Optional)](#explore-traces-with-mlflow-optional)
-  - [Delete](#delete)
+  - [4. GUI Walkthrough](#4-gui-walkthrough)
+    - [4.1 Deploy the GUI](#41-deploy-the-gui)
+    - [4.2 Ask a question using the prebuilt knowledge graph](#42-ask-a-question-using-the-prebuilt-knowledge-graph)
+    - [4.3 Generate a migration report using the prebuilt knowledge graph](#43-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
+    - [4.4 Run your first full code analysis](#44-run-your-first-full-code-analysis)
+    - [4.5 Analyze multiple repositories](#45-analyze-multiple-repositories)
+    - [4.6 Analyze your own repositories](#46-analyze-your-own-repositories)
+  - [5. CLI Walkthrough](#5-cli-walkthrough)
+    - [5.1 Ask a question using the prebuilt knowledge graph](#51-ask-a-question-using-the-prebuilt-knowledge-graph)
+    - [5.2 Generate a migration report using the prebuilt knowledge graph](#52-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
+    - [5.3 Run your first full code analysis](#53-run-your-first-full-code-analysis)
+    - [5.4 Analyze multiple repositories](#54-analyze-multiple-repositories)
+    - [5.5 Analyze your own repositories](#55-analyze-your-own-repositories)
+  - [6. What you've accomplished](#6-what-youve-accomplished)
+  - [7. Export and import knowledge graphs (Optional)](#7-export-and-import-knowledge-graphs-optional)
+  - [8. Explore traces with MLflow (Optional)](#8-explore-traces-with-mlflow-optional)
+  - [9. Delete](#9-delete)
 - [Reference](#reference)
   - [How the workflow works](#how-the-workflow-works)
   - [Configuration variables](#configuration-variables)
@@ -75,9 +85,9 @@ Treat the generated migration report and GraphRAG answers as evidence for planni
 - OpenShift AI pipelines for data generation, GraphRAG indexing, and analysis.
 - A Markdown migration report produced by the analysis pipeline.
 - A web GUI for selecting repositories, starting runs, viewing reports, and
-  asking questions.
+asking questions.
 - A prebuilt knowledge graph for the sample Tic-Tac-Toe repository, uploaded by
-  the default MLflow-backed installation.
+the default MLflow-backed installation.
 - Make targets for submitting pipelines and a command-line wrapper for queries.
 - Helm and Make targets for installation, verification, and cleanup.
 
@@ -204,84 +214,79 @@ make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
 Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer 30B instead of Qwen3.5 9B.
 Omit either flag if its endpoint is already configured in `.env`.
 
-### Run the Code Understanding workflow
+> The deployed embedding model works with the prebuilt knowledge graph.
+> If you use another model, its embeddings must match the
+> `intfloat/e5-mistral-7b-instruct` embedding space and have 4,096 dimensions.
+> Otherwise, run the full single-repository pipeline to build a new knowledge
+> graph with your embedding model.
 
-- [GUI walkthrough](#gui-walkthrough) to run pipelines, view reports, and query
-  knowledge graphs in the Code Understanding GUI.
-- [CLI walkthrough](#cli-walkthrough) to submit runs and query graphs from a
-  terminal, then review reports in MLflow.
+After installation, follow the [GUI walkthrough](#4-gui-walkthrough) or the
+[CLI walkthrough](#5-cli-walkthrough) to run the Code Understanding workflow.
 
-The prebuilt graph uses `intfloat/e5-mistral-7b-instruct` embeddings with
-4,096 dimensions. Use a compatible embedding endpoint for the prebuilt graph
-exercises. If you use a different embedding space or skipped the sample graph
-upload, start with the full single-repository run.
+### 4. GUI Walkthrough
 
-<a name="gui-walkthrough"></a>
-<details open>
-<summary>GUI walkthrough</summary>
+GUI steps
 
-#### Deploy the GUI
+#### 4.1 Deploy the GUI
 
-Deploy the Code Understanding GUI after installing the workflow.
+The standalone Code Understanding GUI offers a visual way to select repositories, start analysis, inspect reports, and ask questions. Deploy it with the following command.
 
 ```sh
 make deploy-console-app
 ```
 
-Open the HTTPS URL printed by the command. If the namespace selector is
-visible, choose the project you set in `KFP_NAMESPACE`.
+Open the HTTPS route printed by the command.
 
-Administrators can also deploy the OpenShift console plugin with
-`make deploy-console-plugin` on OpenShift 4.21 or later. The target prints the
-plugin URL, and the OpenShift application launcher lists **Code Understanding**.
+An OpenShift console plugin is also available for administrators. It requires
+OpenShift 4.21 or later and cluster-wide console permissions. The
+`make deploy-console-plugin` target deploys and enables the plugin, then
+prints its URL.
 
-#### 1. Query the prebuilt knowledge graph
+![Repositories with the Tic-Tac-Toe sample selected](docs/images/console_repositories.png)
 
-1. Open **Runs** and find the `tic-tac-toe-sample` entry marked **Uploaded**.
-2. Click the **Explore code** speech-bubble icon on that row to open the query
-   panel.
-3. Choose a sample query or type **What are the main modules in this
-   repository?** and click **Send**. Look for the modules named in the answer
-   and the graph sources it cites.
+In **Repositories**, you can add or select repositories and start an analysis. In  
+**Runs**, you can track progress, view or download reports, and ask questions about  
+the code using its knowledge graph.
 
-#### 2. Generate a migration report from the prebuilt graph
+#### 4.2 Ask a question using the prebuilt knowledge graph
 
-1. In **Runs**, select the uploaded `tic-tac-toe-sample` row and click
-   **Re-run**.
-2. In **Re-run Analysis**, confirm **Re-run report only** and click **Re-run**.
-   The pipeline generates a migration report using the prebuilt graph.
-3. Wait for the new `single_repo_<timestamp>` run to show **Succeeded**.
-   Select the new run and click **View Report** to open it or **Download
-   Report** to save the Markdown file.
+The prebuilt knowledge graph was built from a simple Tic-Tac-Toe game written in Python.
 
-![Runs with a completed analysis selected and report actions available](docs/images/console_runs.png)
+In **Runs**, find the `tic-tac-toe-sample` entry with the **Uploaded** tag. Select the chat on the right and try a sample query.
+The answer draws on the prebuilt knowledge graph and cites its sources.
+
+![Question and answer from the prebuilt Tic-Tac-Toe knowledge graph](docs/images/console_prebuilt_query.png)
+
+#### 4.3 Generate a migration report using the prebuilt knowledge graph
+
+In **Runs**, select the uploaded `tic-tac-toe-sample` entry again and use **Re-run** to start an analysis-only pipeline from the prebuilt graph. A new entry in **Runs** shows the pipeline's progress.
+
+![Analysis-only Tic-Tac-Toe run in progress on the Runs page](docs/images/console_prebuilt_analysis_running.png)
+
+Once the run completes, select it and click **View Report** to open the report
+or **Download Report** to save the Markdown file.
+
+![Tic-Tac-Toe migration report with its dependency graph](docs/images/console_prebuilt_report.png)
 
 In the report, review the identified components and dependencies and compare
-the suggested migration order with the sample source code. If an evaluation
-is available, open **Analysis Evaluation** to review it and open or download
-its improvement plan.
+the suggested migration order with the sample source code.
 
-![Migration report with a dependency graph and the Analysis Evaluation tab](docs/images/console_report.png)
+#### 4.4 Run your first full code analysis
 
-#### 3. Run the full pipeline for one repository
+In **Repositories**, select the example entry `tic-tac-toe-sample` and click **Analyze**.
 
-1. In **Repositories**, click **Clear** and select only `tic-tac-toe-sample`
-   on the `main` branch. Click **Analyze**.
+In the dialog box, you can expand **Special Outcomes** to describe
+what the report should cover. Click **Start Analysis** to prepare the source
+data, build a fresh knowledge graph, and generate a report.
 
-   ![Repositories with the Tic-Tac-Toe sample selected](docs/images/console_repositories.png)
+![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
 
-2. In **Confirm Run Analysis**, optionally expand **Special Outcomes** and
-   describe what the report should cover. Click **Start Analysis** to prepare
-   the source data, build a fresh knowledge graph, and generate a report.
+The GUI opens **Runs** so you can track the analysis. Run time depends on the
+repository size and available resources.
 
-   ![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
-
-3. The GUI opens **Runs** so you can track progress. Building the graph
-   takes time and depends on the repository size and available resources.
-   Once the run shows **Succeeded**, select it and click **View Report**.
-4. On that run's row, click **Explore code** and ask **Which components
-   should we investigate first, and why?** The query uses the graph built by
-   the selected run.
+When the run shows **Succeeded**, select it and click **View Report** to open a
+migration report like the one in step 4.3. Use the chat icon on the run's row
+to ask questions using the new knowledge graph.
 
 ![Code knowledge graph query panel for a Tic-Tac-Toe run](docs/images/console_chat.png)
 
@@ -290,75 +295,126 @@ generates a report. **Re-run report only** reuses that run's graph.
 
 ![Re-run Analysis dialog showing both modes for a completed full run](docs/images/console_rerun.png)
 
-#### 4. Analyze and query multiple repositories
+#### 4.5 Analyze multiple repositories
 
-1. In **Repositories**, click **Clear** and select these two related Java
-   repositories on the `main` branch. If either is missing, click **Add new
-   repository**, paste its URL, and set **Branch** to `main`.
+Combined analysis builds one knowledge graph and a migration report across multiple repositories so you can see which dependencies affect migration order.  
+The examples pair a Java train library with a timetable application that  
+depends on it.
 
-   - [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train)
-   - [North Pole Southern Timetable](https://github.com/kfrankli/northpolesouthern-timetable)
+In **Repositories**, click **Clear** and select these two Java repositories.
+Both are included in the default repository list.
 
-2. With both repositories selected, click **Analyze**. Confirm the two
-   repositories and click **Start Analysis** to build a combined knowledge
-   graph and generate a migration report.
-3. In **Runs**, wait for the new **Combined repos** entry to show
-   **Succeeded**. Select it and click **View Report** to review dependencies
-   across the two applications.
-4. Click **Explore code** on the combined run and ask **Which repositories
-   share dependencies that affect migration order?**
+- [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train)
+- [North Pole Southern Timetable](https://github.com/kfrankli/northpolesouthern-timetable)
 
-#### 5. Analyze your own repositories
+With both repositories selected, click **Analyze** and then **Start Analysis**.
 
-Add your repository URL and branch in **Repositories**.
+![Confirm Run Analysis dialog with both sample repositories selected](docs/images/console_multi_repo_start_analysis.png)
+
+In **Runs**, wait for the new **Combined repos** entry to show **Succeeded**.
+Select it and click **View Report** to open the combined migration report.
+The report highlights dependencies between the two applications that can help
+you decide which to migrate first.
+
+Use the chat icon on the run's row to ask questions using the new knowledge
+graph.
+
+![Combined knowledge graph query showing shared dependencies and migration order](docs/images/console_multi_repo_query.png)
+
+#### 4.6 Analyze your own repositories
+
+To run an analysis on your own repositories, open **Repositories** and use
+**Add new repository** to enter the URL and branch for each repository.
+
+![Add Repository dialog with fields for the repository URL and branch](docs/images/console_add_repository.png)
+
 Select one repository for a focused analysis or select several for a combined
 analysis. For private repositories, set `GIT_USERNAME` and `GIT_TOKEN` in
 `.env` and run `make apply-secrets` before starting the analysis.
 
-</details>
+### 5. CLI Walkthrough
 
-<a name="cli-walkthrough"></a>
-<details>
-<summary>CLI walkthrough</summary>
+CLI steps
 
 Run these commands from the cloned repository after installation.
 
-#### 1. Query the prebuilt graph and generate a report
+#### 5.1 Ask a question using the prebuilt knowledge graph
 
-Query the bundled Tic-Tac-Toe graph by its pipeline run ID. The wrapper prints
-the answer when the query finishes.
+You can query the prebuilt Tic-Tac-Toe knowledge graph before running a pipeline.
 
 ```sh
-wrappers/adhoc.sh "What are the main modules in this repository?" \
-  --git-repo https://github.com/agapebondservant/tic-tac-toe-sample \
-  --git-branch main \
-  --pipeline-run-id 8e71296d-5458-4433-a7b5-48aea9caf346
+wrappers/adhoc.sh \
+    "What are the main modules in this repository?" \
+    --git-repo https://github.com/agapebondservant/tic-tac-toe-sample \
+    --git-branch main \
+    --pipeline-run-id 8e71296d-5458-4433-a7b5-48aea9caf346
 ```
 
-Use the same graph to generate a migration report.
+The wrapper prints the answer when the query job completes.
+
+**Example output**
+
+```
+##################ADHOC RESULTS##################
+
+Main Modules in the Tic‑Tac‑Toe Repository
+
+Repository URL
+The source code lives in a single GitHub repository: https://github.com/agapebondservant/tic-tac-toe-sample [Data: Sources (0)]
+
+Package Overview
+The repository provides a single Python package named **game** (referred to as the GAME package) that implements a complete command‑line Tic‑Tac‑Toe application. The package groups all core functions needed to run the game, making it a self‑contained module that can be executed directly [Data: Entities (1); Relationships (8, 9, 10, 11, 12, 13)]
+
+Core Functions (Modules)
+
+1. **PLAY** – The central orchestrator that runs the game loop...
+```
+
+#### 5.2 Generate a migration report using the prebuilt knowledge graph
+
+This command generates a migration report by reusing the prebuilt Tic-Tac-Toe
+knowledge graph.
 
 ```sh
 make run-pipelines ARGS="--single-repo --analysis-only" \
+  PIPELINE_RUN_ID=8e71296d-5458-4433-a7b5-48aea9caf346 \
   PIPELINE_GIT_REPO=https://github.com/agapebondservant/tic-tac-toe-sample \
-  PIPELINE_GIT_BRANCH=main \
-  PIPELINE_RUN_ID=8e71296d-5458-4433-a7b5-48aea9caf346
+  PIPELINE_GIT_BRANCH=main
 ```
 
-#### 2. Track runs and read reports
+In the OpenShift web console, open the application launcher. Under
+**OpenShift Self Managed Services**, select **Red Hat OpenShift AI**.
 
-1. In the OpenShift application launcher, open **Red Hat OpenShift AI**.
-   In your project, go to **Develop & train > Pipelines > Runs**. Open the
-   run you submitted and wait for **Complete**. Save the **Run ID** from
-   the **Details** tab or from the command output.
-2. In the application launcher, open **MLflow**, select your project
-   workspace, and open the `<project>/code-refactoring/assets/results`
-   experiment, where `<project>` is your `KFP_NAMESPACE`.
-3. Under **Model training**, find the run with a `kfp_run_id` tag that
-   matches your pipeline run ID. In its **Artifacts** tab, open the report under
-   `results/pipelines/agapebondservant-tic-tac-toe-sample-main/` for the
-   sample repository or `results/pipelines/multi-repo/` for a combined run.
+![OpenShift web console application launcher showing MLflow and Red Hat OpenShift AI](docs/images/openshift_application_launcher.png)
 
-#### 3. Run the full pipeline and query the new graph
+In your OpenShift AI project, go to **Develop & train > Pipelines > Runs**.
+Open the new `single_repo_<timestamp>` run and wait for its status to show
+**Complete**. Copy its **Run ID** from the **Details** tab.
+
+![Graph tab of the analysis-only run in OpenShift AI](docs/images/analysis_only_pipeline.png)
+
+Return to the application launcher and select **MLflow**. Select your project
+workspace and open the `<project>/code-refactoring/assets/results`
+experiment, where `<project>` is your `KFP_NAMESPACE`.
+
+Under **Model training**, find the run with a `kfp_run_id` tag that matches your
+pipeline run ID. Open its **Artifacts** tab and select the migration report under
+`results/pipelines/agapebondservant-tic-tac-toe-sample-main/`.
+
+![Analysis only MLflow report](docs/images/analysis_only_mlflow_report.png)
+
+Look for the components and dependencies the report identifies, then compare
+its suggested migration order with the sample source code. To download the
+report from the optional Code Understanding GUI, select the completed run
+in **Runs** and click **Download Report**.
+
+The report gives you a starting point for planning and discussion.
+
+#### 5.3 Run your first full code analysis
+
+To analyze the sample Tic-Tac-Toe repository from scratch, submit its
+single-repository pipeline. This run generates data and builds a new knowledge graph
+before producing the migration report.
 
 ```sh
 make run-pipelines ARGS="--single-repo" \
@@ -366,47 +422,106 @@ make run-pipelines ARGS="--single-repo" \
   PIPELINE_GIT_BRANCH=main
 ```
 
-For a custom report section, append
-`ANALYSIS_GOAL="Plan a migration to Rust on OpenShift."` to the command.
-Once the run completes, open its report in MLflow and replace
-`<full-run-id>` with the ID of the run that built the new graph.
+Optionally, for single-repository pipelines, you can include the `ANALYSIS_GOAL`
+setting to indicate a specific goal that the analysis should focus on.
+Analysis goals are supported in OpenShift AI pipeline runs.
 
 ```sh
-wrappers/adhoc.sh "Which components should we investigate first, and why?" \
+make run-pipelines ARGS="--single-repo" \
+  PIPELINE_GIT_REPO=https://github.com/agapebondservant/tic-tac-toe-sample \
+  PIPELINE_GIT_BRANCH=main \
+  ANALYSIS_GOAL="Migrate this repository to a modern Rust application deployed on OpenShift."
+```
+
+In OpenShift AI, go to **Develop & train > Pipelines > Runs**, open the new
+`single_repo_<timestamp>` run, and wait for it to succeed.
+
+![Openshift AI single repo pipeline](docs/images/single_repo_pipeline.png)
+
+Building the knowledge graph is compute-intensive. The run time depends on the
+repository size and the resources available to the pipeline.
+
+To generate another report from this knowledge graph later, set `PIPELINE_RUN_ID` in the
+[analysis-only command](#52-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
+to the ID returned by `make run-pipelines` or the **Run ID** shown on the
+completed run's **Details** tab.
+
+![Details tab of a completed OpenShift AI single-repository run showing the Run ID](docs/images/single_repo_run_details.png)
+
+![Single-repo MLflow report](docs/images/single_repo_mlflow_report.png)
+
+Follow the [MLflow steps](#52-generate-a-migration-report-using-the-prebuilt-knowledge-graph) to open
+the Markdown migration report. If the run fails, inspect the failed pipeline
+task before moving to the query step.
+
+Query the latest knowledge graph for the sample repository and branch.
+
+```sh
+wrappers/adhoc.sh \
+  "Which components should we investigate first, and why?" \
+  --git-repo https://github.com/agapebondservant/tic-tac-toe-sample \
+  --git-branch main
+```
+
+To query a specific knowledge graph, add `--pipeline-run-id '<full-run-id>'` using the
+ID of the full pipeline run that built it.
+
+The wrapper submits a query job and prints its answer when the job completes.
+
+**Example output**
+
+```
+##################ADHOC RESULTS##################
+
+Investigation Priorities and Rationale
+
+The Tic‑Tac‑Toe codebase is organized as a single GAME package that contains all of the functional components needed to run the game.  Because the package is tightly coupled, the most effective way to understand and assess the system is to start with the components that have the highest centrality and the greatest impact on overall behavior.
+
+1. **PLAY (the orchestrator)** – PLAY is the entry point and drives the entire game loop.  It initializes the board, alternates turns, calls the move‑generation routines, updates the display, and checks for win or draw conditions.  It also...
+```
+
+If the response indicates that the knowledge graph did not contain enough
+information to answer a query, you can run an **enhanced query**. Pass
+`--enhanced` to supplement the knowledge graph's data with the LLM's internal knowledge.
+
+```sh
+./wrappers/adhoc.sh \
+  "What are the common security vulnerabilities in Python applications like this one?" \
   --git-repo https://github.com/agapebondservant/tic-tac-toe-sample \
   --git-branch main \
-  --pipeline-run-id '<full-run-id>'
+  --enhanced
 ```
 
-Omit `--pipeline-run-id` to query the latest graph for the repository and
-branch. To generate another report from the same graph, use the analysis-only
-command with that graph's run ID as `PIPELINE_RUN_ID`. Add `--enhanced` to a
-query when it needs context beyond the graph, such as knowledge of a target
-platform. Review these answers with extra care because the model can
-introduce claims that the graph cannot verify.
+Because of the nature of LLM generation tasks, enhanced queries carry a higher
+risk of hallucination than purely graph-grounded answers. This approach should only
+be used when the question's scope goes beyond what the knowledge graph captures
+— for example, asking about industry best practices, comparing the codebase to
+external frameworks, or requesting migration guidance that depends on knowledge
+of target platforms.
 
-#### 4. Submit a multi-repository run and query its graph
+#### 5.4 Analyze multiple repositories
 
-Use the checked-in [repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json)
-to analyze the North Pole Southern Train and Timetable repositories together.
+You can run the same pipeline on multiple repositories to build a combined
+knowledge graph and compare dependencies that may affect migration order.
+
+The checked-in [repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json)
+contains two related Java applications: [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train)
+and [North Pole Southern Timetable](https://github.com/kfrankli/northpolesouthern-timetable).
+Each entry has a `git_repo` URL and a `git_branch` value. Apply this list and
+submit the multi-repository pipeline.
 
 ```sh
-make run-pipelines ARGS="--multi-repo" \
-  PIPELINE_GIT_REPO_LIST=workflows/examples/code_understanding/assets/repos/repo_list.json
+make apply-secrets
+make run-pipelines ARGS="--multi-repo"
 ```
 
-Once the run completes, open its combined report in MLflow. Omit the
-repository flags to ask a question about the latest combined graph.
+To override the default list with your own repositories, pass a local JSON file.
 
 ```sh
-wrappers/adhoc.sh "Which repositories share dependencies that affect migration order?"
+make run-pipelines ARGS="--multi-repo" PIPELINE_GIT_REPO_LIST=/path/to/repos.json
 ```
 
-#### 5. Analyze your own repositories from the CLI
-
-For a single-repository run, set `PIPELINE_GIT_REPO` and
-`PIPELINE_GIT_BRANCH` when submitting the pipeline. For a combined run, point
-`PIPELINE_GIT_REPO_LIST` to a local JSON file with one object per repository.
+The JSON file must be an array of repository objects.
 
 ```json
 [
@@ -415,12 +530,51 @@ For a single-repository run, set `PIPELINE_GIT_REPO` and
 ]
 ```
 
-For private repositories, set `GIT_USERNAME` and `GIT_TOKEN` in `.env` and
-run `make apply-secrets` before submitting the pipeline.
+After the run succeeds, follow the [MLflow steps](#52-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
+to review its combined migration report under `results/pipelines/multi-repo/`.
 
-</details>
+![Multi-repo migration report](docs/images/multi_repo_mlflow_report.png)
 
-### What you've accomplished
+To ask a question across the combined knowledge graph, omit the repository flags.
+
+```sh
+wrappers/adhoc.sh "Which repositories share dependencies that affect migration order?"
+```
+
+**Example output**
+
+```
+##################ADHOC RESULTS##################
+
+**Shared Dependencies and Migration Order**
+
+**Repositories and URLs**
+- **northpolesouthern‑train** – https://github.com/kfrankli/northpolesouthern-train
+- **northpolesouthern‑timetable** – https://github.com/kfrankli/northpolesouthern-timetable
+
+**Dependency that determines migration order**
+- The timetable code (`TIMETABLEAPP`) invokes `TRAINCATALOG.getTrains()`. This method constructs `Train` objects from the `Train` class defined in the **northpolesouthern‑train** repository. Consequently, the timetable repository has a hard‑coded compile‑time and runtime dependency on the train repository.
+- **Migration sequence:** the **northpolesouthern‑train** repository must be built or migrated before the **northpolesouthern‑timetable** repository can be compiled or executed...
+```
+
+#### 5.5 Analyze your own repositories
+
+For a single-repository analysis, set `GIT_REPO` and `GIT_BRANCH` in `.env` to
+your repository URL and branch. For a multi-repository analysis, edit
+[repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json).
+If a repository is private, also set `GIT_USERNAME` and `GIT_TOKEN`.
+
+Apply the updated settings and submit the appropriate run.
+
+```sh
+make apply-secrets
+make run-pipelines ARGS="--single-repo" # use --multi-repo for a repository list
+```
+
+After the run succeeds, review its Markdown migration report and query the
+resulting knowledge graph.
+
+### 6. What you've accomplished
 
 You deployed the Code Understanding workflow, generated and reviewed a
 migration report, and asked questions grounded in a knowledge graph. You also
@@ -428,7 +582,7 @@ built a graph for a single repository and used a combined graph to explore
 dependencies across repositories. You can use the same steps to investigate
 your own codebase before planning a migration.
 
-### Export and import knowledge graphs (Optional)
+### 7. Export and import knowledge graphs (Optional)
 
 Administrators can export knowledge graphs from MLflow to restore them later
 or move them between projects or clusters. Export any knowledge graphs you
@@ -508,7 +662,7 @@ make run-pipelines KFP_NAMESPACE=destination-project ARGS="--single-repo --analy
   PIPELINE_RUN_ID='<pipeline-id>'
 ```
 
-### Explore traces with MLflow (Optional)
+### 8. Explore traces with MLflow (Optional)
 
 The application uses MLflow tracing to record LLM requests. These traces are
 logged to the `AIP-default` experiment and are available in MLflow without
@@ -529,7 +683,7 @@ This flag deploys an OpenTelemetry Collector and Tempo and enables dual export,
 so traces are sent to both MLflow and Tempo. The Tempo copy can be queried
 using your cluster's tracing tools.
 
-### Delete
+### 9. Delete
 
 When you have finished, run:
 
