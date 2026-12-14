@@ -182,7 +182,7 @@ Copy the Make-compatible template and edit `.env`:
 cp .env.template .env
 ```
 
-Replace the template placeholders with real values. At the minimum, set:
+Replace the template placeholders with real values. At a minimum, set:
 
 - `KFP_NAMESPACE` to the target data science project.
 - `AWS_SECRET_ACCESS_KEY` to a value of your choice. The installer uses it as
@@ -440,7 +440,7 @@ make run-pipelines ARGS="--single-repo" \
 In OpenShift AI, go to **Develop & train > Pipelines > Runs**, open the new
 `single_repo_<timestamp>` run, and wait for it to succeed.
 
-![Openshift AI single repo pipeline](docs/images/single_repo_pipeline.png)
+![OpenShift AI single repo pipeline](docs/images/single_repo_pipeline.png)
 
 Building the knowledge graph is compute-intensive. The run time depends on the
 repository size and the resources available to the pipeline.
@@ -619,7 +619,7 @@ Export the selected knowledge graph to a local archive. Replace
 `.tar.gz` path that export writes to and import reads from.
 
 ```sh
-make export-knowledge-graphs PIPELINE_RUN_ID=<pipeline-id> \
+make export-knowledge-graphs PIPELINE_RUN_ID='<pipeline-id>' \
   EXPORT_PATH=artifacts/indexes/my-knowledge-graph.tar.gz
 ```
 
