@@ -225,7 +225,8 @@ After installation, follow the [GUI walkthrough](#4-gui-walkthrough) or the
 
 ### 4. GUI Walkthrough
 
-GUI steps
+<details open>
+<summary>GUI steps</summary>
 
 #### 4.1 Deploy the GUI
 
@@ -332,9 +333,12 @@ Select one repository for a focused analysis or select several for a combined
 analysis. For private repositories, set `GIT_USERNAME` and `GIT_TOKEN` in
 `.env` and run `make apply-secrets` before starting the analysis.
 
+</details>
+
 ### 5. CLI Walkthrough
 
-CLI steps
+<details>
+<summary>CLI steps</summary>
 
 Run these commands from the cloned repository after installation.
 
@@ -573,6 +577,8 @@ make run-pipelines ARGS="--single-repo" # use --multi-repo for a repository list
 
 After the run succeeds, review its Markdown migration report and query the
 resulting knowledge graph.
+
+</details>
 
 ### 6. What you've accomplished
 
