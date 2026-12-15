@@ -713,8 +713,8 @@ over inherited environment values and Makefile defaults.
 | `RHOAI_MLFLOW_COST_MONITORING_ENABLED`                                                                                                  | Include model costs in MLflow logging when available            |
 | `ASSET_LOADER`, `INSTALL_PREBUILT_INDEX`, `CUSTOM_EVALUATOR`                                                                           | Asset backend, sample knowledge graph upload, and evaluator      |
 | `LOGLEVEL`                                                                                                                             | Application logging level                                        |
-| `OTEL_SERVICE_NAME`, `OTEL_NAMESPACE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER`                                                  | Optional tracing resources and exporter                          |
-| `MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT`                                                                                                 | Also export MLflow traces to OpenTelemetry. The Makefile default follows `DEPLOY_OTEL`. |
+| `OTEL_SERVICE_NAME`, `OTEL_NAMESPACE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`              | Optional tracing resources and exporter. The Makefile sets the bundled collector endpoint when `DEPLOY_OTEL=true`. |
+| `MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT`                                                                                                 | Export traces to both MLflow and OpenTelemetry. The Makefile enables this by default when an OTLP endpoint is configured. |
 | `OTEL_SEMCONV_STABILITY_OPT_IN`                                                                                                        | OpenTelemetry semantic-convention setting                        |
 
 Use `ANALYSIS_GOAL` to request a custom report section in a full
