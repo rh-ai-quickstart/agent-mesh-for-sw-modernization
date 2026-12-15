@@ -90,11 +90,12 @@ MLFLOW_TRACKING_URI                 ?= https://mlflow.redhat-ods-applications.sv
 MLFLOW_WORKSPACE                    ?= $(KFP_NAMESPACE)
 OTEL_SERVICE_NAME                   ?= code-understanding
 OTEL_NAMESPACE                      ?= $(KFP_NAMESPACE)
-OTEL_EXPORTER_OTLP_ENDPOINT         ?= http://$(OTEL_SERVICE_NAME)-collector.$(OTEL_NAMESPACE).svc.cluster.local:4318
+OTEL_EXPORTER_OTLP_ENDPOINT         ?= $(if $(filter true,$(DEPLOY_OTEL)),http://$(OTEL_SERVICE_NAME)-collector.$(OTEL_NAMESPACE).svc.cluster.local:4318)
 OTEL_EXPORTER                       ?= otlp_http
+OTEL_EXPORTER_OTLP_TRACES_PROTOCOL  ?= $(if $(filter otlp_grpc,$(OTEL_EXPORTER)),grpc,http/protobuf)
 MLFLOW_TRACKING_INSECURE_TLS        ?= true
 MLFLOW_TRACKING_AUTH                ?= kubernetes-namespaced
-MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT ?= $(if $(filter true,$(DEPLOY_OTEL)),true,false)
+MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT ?= $(if $(strip $(OTEL_EXPORTER_OTLP_ENDPOINT)),true,false)
 OTEL_SEMCONV_STABILITY_OPT_IN       ?= genai
 
 # Local targets always use the external MLflow gateway.
@@ -134,6 +135,7 @@ SECRET_ENV_VARS := \
 	ASSET_LOADER INSTALL_PREBUILT_INDEX CUSTOM_EVALUATOR LOGLEVEL \
 	ALLOW_DYNAMIC_LANGUAGE_SUPPORT \
 	OTEL_SERVICE_NAME OTEL_NAMESPACE OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER \
+	OTEL_EXPORTER_OTLP_TRACES_PROTOCOL \
 	MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT OTEL_SEMCONV_STABILITY_OPT_IN
 
 export UI_URL
