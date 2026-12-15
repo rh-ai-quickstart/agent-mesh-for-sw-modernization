@@ -1,0 +1,35 @@
+name: Require dev branch for main PRs
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  validate-pr-branch:
+    name: Validate PR comes from dev branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source branch
+        env:
+          PR_SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          if [[ "$PR_SOURCE_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            echo '::error::PRs to main must come from the same repository. Change the base branch to dev.'
+            exit 1
+          fi
+
+          # The release workflow creates dev-<short SHA> at the commit it promotes.
+          if [[ "$PR_SOURCE_BRANCH" == dev ||
+                ( "$PR_SOURCE_BRANCH" =~ ^dev-[0-9a-f]{7,40}$ &&
+                  "$PR_SOURCE_SHA" == "${PR_SOURCE_BRANCH#dev-}"* ) ]]; then
+            exit 0
+          fi
+
+          echo '::error::PRs to main must come from dev or dev-<commit>. Change the base branch to dev.'
+          exit 1
