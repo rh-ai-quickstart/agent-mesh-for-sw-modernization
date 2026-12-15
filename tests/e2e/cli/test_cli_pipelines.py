@@ -26,7 +26,7 @@ GIT_SLUG = git_slug(REPO, BRANCH)
 PREBUILT_PIPELINE_RUN_ID = "8e71296d-5458-4433-a7b5-48aea9caf346"
 REPO_LIST = (
     Path(__file__).resolve().parents[3]
-    / "workflows/examples/code_understanding/assets/repos/repo_list.json"
+    / "workflows/examples/code_understanding/assets/repos/train-repos.json"
 )
 ADHOC_QUERY_TIMEOUT = 10 * 60
 ANALYSIS_ONLY_PIPELINE_TIMEOUT = 40 * 60

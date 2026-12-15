@@ -508,30 +508,16 @@ of target platforms.
 You can run the same pipeline on multiple repositories to build a combined
 knowledge graph and compare dependencies that may affect migration order.
 
-The checked-in [repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json)
-contains two related Java applications: [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train)
-and [North Pole Southern Timetable](https://github.com/kfrankli/northpolesouthern-timetable).
-Each entry has a `git_repo` URL and a `git_branch` value. Apply this list and
-submit the multi-repository pipeline.
+This example pairs [North Pole Southern Train](https://github.com/kfrankli/northpolesouthern-train),
+a Java train library, with [North Pole Southern Timetable](https://github.com/kfrankli/northpolesouthern-timetable),
+a timetable application that depends on it.
+
+From the quickstart directory, submit the multi-repository pipeline using
+the checked-in [train-repos.json](workflows/examples/code_understanding/assets/repos/train-repos.json).
 
 ```sh
-make apply-secrets
-make run-pipelines ARGS="--multi-repo"
-```
-
-To override the default list with your own repositories, pass a local JSON file.
-
-```sh
-make run-pipelines ARGS="--multi-repo" PIPELINE_GIT_REPO_LIST=/path/to/repos.json
-```
-
-The JSON file must be an array of repository objects.
-
-```json
-[
-  { "git_repo": "https://github.com/org/repo1", "git_branch": "main" },
-  { "git_repo": "https://github.com/org/repo2", "git_branch": "main" }
-]
+make run-pipelines ARGS="--multi-repo" \
+  PIPELINE_GIT_REPO_LIST=workflows/examples/code_understanding/assets/repos/train-repos.json
 ```
 
 After the run succeeds, follow the [MLflow steps](#52-generate-a-migration-report-using-the-prebuilt-knowledge-graph)
@@ -564,15 +550,20 @@ wrappers/adhoc.sh "Which repositories share dependencies that affect migration o
 #### 5.5 Analyze your own repositories
 
 For a single-repository analysis, set `GIT_REPO` and `GIT_BRANCH` in `.env` to
-your repository URL and branch. For a multi-repository analysis, edit
-[repo_list.json](workflows/examples/code_understanding/assets/repos/repo_list.json).
-If a repository is private, also set `GIT_USERNAME` and `GIT_TOKEN`.
-
-Apply the updated settings and submit the appropriate run.
+your repository URL and branch. If a repository is private, set `GIT_USERNAME`
+and `GIT_TOKEN` in `.env` and apply the updated settings before submitting the
+run.
 
 ```sh
 make apply-secrets
-make run-pipelines ARGS="--single-repo" # use --multi-repo for a repository list
+make run-pipelines ARGS="--single-repo"
+```
+
+For a multi-repository analysis, save your URLs and branches in a JSON file
+using the [same format as the train example](#54-analyze-multiple-repositories).
+
+```sh
+make run-pipelines ARGS="--multi-repo" PIPELINE_GIT_REPO_LIST=./my-repos.json
 ```
 
 After the run succeeds, review its Markdown migration report and query the
