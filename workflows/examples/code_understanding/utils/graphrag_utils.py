@@ -689,9 +689,7 @@ class DependencyAnalyzer:
                     and prompt_path == "analysis/migration-report/0"
                     and git_urls_list
                 ):
-                    prompt += (
-                        f"\n\nUse these indexed repository URLs:\n{git_urls_list}"
-                    )
+                    prompt += f"\n\nUse these indexed repository URLs:\n{git_urls_list}"
 
                 result = await self.query_with_llm(
                     prompt, bypass_index=bypass_index, use_global=use_global

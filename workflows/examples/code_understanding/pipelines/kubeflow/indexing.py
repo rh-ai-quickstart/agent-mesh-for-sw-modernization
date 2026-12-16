@@ -120,6 +120,7 @@ def run_indexing_multi_repo_op(
     parent_target_path: str,
     graphrag_dir: Output[Dataset],
     eval_results: Output[Dataset],
+    result: Output[Metrics],
     pipeline_run_id: str = "",
 ):
     """Runs GraphRAG indexing and evaluation across the combined multi-repo codebase."""
@@ -136,6 +137,7 @@ def run_indexing_multi_repo_op(
             graphrag_source_path=tmp_graphrag,
             pipeline_run_id=pipeline_run_id,
         )
+        result.log_metric("success", 1)
 
     pd.DataFrame().to_csv(eval_results.path, index=False)
 
