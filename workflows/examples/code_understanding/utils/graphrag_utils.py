@@ -608,6 +608,40 @@ class DependencyAnalyzer:
             "text_units": self.text_unit_df,
         }
 
+    async def _query_repository_diagram(self, prompt: str, git_urls: list[str]) -> str:
+        if not git_urls:
+            raise ValueError("The combined index contains no repository URLs for the diagram.")
+
+        repositories = {f"repo{i}": url for i, url in enumerate(git_urls, start=1)}
+        opening = ["```mermaid", "graph TD"]
+        opening.extend(f'{node}["{url}"]' for node, url in repositories.items())
+        prompt += (
+            "\n\nUse these indexed repository declarations in order, "
+            "including every repository even if there are more than 20:\n"
+            + "\n".join([*opening, "```"])
+            + "\nAdd evidenced edges as `repo1 --> repo2`, one per line before the closing fence."
+        )
+        for attempt in range(2):
+            result = await self.query_with_llm(
+                prompt, use_global=True, response_type="A single fenced Mermaid block"
+            )
+            lines = [line.strip() for line in result.splitlines() if line.strip()]
+            if lines[: len(opening)] == opening and lines[-1:] == ["```"]:
+                edges = (line.partition("-->") for line in lines[len(opening) : -1])
+                if all(
+                    source.strip() in repositories
+                    and target.strip() in repositories
+                    and source.strip() != target.strip()
+                    for source, _, target in edges
+                ):
+                    return result.strip()
+            if attempt == 0:
+                logging.warning("Combined repository diagram failed Mermaid validation. Retrying.")
+
+        raise ValueError(
+            "Combined repository diagram failed Mermaid validation after two attempts."
+        )
+
     async def generate_migration_report(self):
         """Generate a high-level migration report"""
 
@@ -642,9 +676,9 @@ class DependencyAnalyzer:
 
         answers = ["N/A"] * len(prompts)
 
-        git_urls = self._extract_indexed_git_urls()
+        git_urls = sorted(self._extract_indexed_git_urls())
 
-        git_urls_list = "\n".join("- " + url for url in sorted(git_urls))
+        git_urls_list = "\n".join("- " + url for url in git_urls)
         title = f"# Migration Report\n{git_urls_list}\n\n---\n"
 
         pipeline_scoped_report = ""
@@ -684,9 +718,12 @@ class DependencyAnalyzer:
 
                 use_global = self.multi_repo or meta.get("search_mode") != "local"
 
-                result = await self.query_with_llm(
-                    prompt, bypass_index=bypass_index, use_global=use_global
-                )
+                if self.multi_repo and prompt_path == "analysis/migration-report/0":
+                    result = await self._query_repository_diagram(prompt, git_urls)
+                else:
+                    result = await self.query_with_llm(
+                        prompt, bypass_index=bypass_index, use_global=use_global
+                    )
 
                 result = f"{meta.get('title')}\n\n{result}"
 

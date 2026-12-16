@@ -1,6 +1,9 @@
+import asyncio
 import sys
 from types import ModuleType
+from unittest.mock import AsyncMock
 
+import pytest
 from pipelines.base import analysis, data_generation
 
 
@@ -103,3 +106,23 @@ def test_adhoc_query_logs_answer_with_its_own_category(monkeypatch):
         "multi_repo": True,
         "pipeline_run_id": "selected-kfp",
     }
+
+
+@pytest.mark.parametrize("edge, valid", [("repo1 --> repo2", True), ("repo1 --> repo3", False)])
+def test_combined_diagram_uses_indexed_urls_and_validates_response(edge, valid):
+    from utils.graphrag_utils import DependencyAnalyzer
+
+    urls = ["https://github.com/example/timetable", "https://github.com/example/train"]
+    diagram = f'```mermaid\ngraph TD\nrepo1["{urls[0]}"]\nrepo2["{urls[1]}"]\n{edge}\n```'
+    analyzer = DependencyAnalyzer.__new__(DependencyAnalyzer)
+    analyzer.query_with_llm = AsyncMock(side_effect=["The URLs are missing.", diagram])
+    query = analyzer._query_repository_diagram("Generate a repository diagram.", urls)
+
+    if valid:
+        assert asyncio.run(query) == diagram
+    else:
+        with pytest.raises(ValueError, match="failed Mermaid validation after two attempts"):
+            asyncio.run(query)
+    assert analyzer.query_with_llm.await_count == 2
+    for call in analyzer.query_with_llm.await_args_list:
+        assert all(url in call.args[0] for url in urls)
