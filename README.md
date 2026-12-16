@@ -245,15 +245,15 @@ prints its URL.
 
 ![Repositories with the Tic-Tac-Toe sample selected](docs/images/console_repositories.png)
 
-In **Repositories**, you can add or select repositories and start an analysis. In  
-**Runs**, you can track progress, view or download reports, and ask questions about  
+In **Repositories**, you can add or select repositories and start an analysis. In
+**Runs**, you can track progress, view or download reports, and ask questions about
 the code using its knowledge graph.
 
 #### 4.2 Ask a question using the prebuilt knowledge graph
 
 The prebuilt knowledge graph was built from a simple Tic-Tac-Toe game written in Python.
 
-In **Runs**, find the `tic-tac-toe-sample` entry with the **Uploaded** tag. Select the chat on the right and try a sample query.  
+In **Runs**, find the `tic-tac-toe-sample` entry with the **Uploaded** tag. Select the chat on the right and try a sample query.
 It will take a couple of minutes to generate a response.
 
 ![Question and answer from the prebuilt Tic-Tac-Toe knowledge graph](docs/images/console_prebuilt_query.png)
@@ -282,7 +282,7 @@ data, build a fresh knowledge graph, and generate a report.
 
 ![Confirm Run Analysis dialog for the selected repository](docs/images/console_start_analysis.png)
 
-The GUI opens **Runs** so you can track the analysis. Run time depends on the  
+The GUI opens **Runs** so you can track the analysis. Run time depends on the
 repository size and available resources. For this sample repository and model service with a moderate speed it takes ~20 minutes.
 
 When the run shows **Succeeded**, select it and click **View Report** to open a
@@ -298,8 +298,8 @@ generates a report. **Re-run report only** reuses that run's graph.
 
 #### 4.5 Analyze multiple repositories
 
-Combined analysis builds one knowledge graph and a migration report across multiple repositories so you can see which dependencies affect migration order.  
-The examples pair a Java train library with a timetable application that  
+Combined analysis builds one knowledge graph and a migration report across multiple repositories so you can see which dependencies affect migration order.
+The examples pair a Java train library with a timetable application that
 depends on it.
 
 In **Repositories**, click **Clear** and select these two Java repositories.
@@ -312,7 +312,7 @@ With both repositories selected, click **Analyze** and then **Start Analysis**.
 
 ![Confirm Run Analysis dialog with both sample repositories selected](docs/images/console_multi_repo_start_analysis.png)
 
-In **Runs**, wait for the new **Combined repos** entry to show **Succeeded** (~20 min).  
+In **Runs**, wait for the new **Combined repos** entry to show **Succeeded** (~20 min).
 Select it and click **View Report** to open the combined migration report.
 The report highlights dependencies between the two applications that can help
 you decide which to migrate first.
@@ -430,7 +430,7 @@ make run-pipelines ARGS="--single-repo" \
   PIPELINE_GIT_BRANCH=main
 ```
 
-Optionally, for single-repository pipelines, you can include the `ANALYSIS_GOAL`  
+Optionally, for single-repository pipelines, you can include the `ANALYSIS_GOAL`
 setting to indicate a specific goal that the analysis should focus on.
 
 ```sh
@@ -529,7 +529,7 @@ make run-pipelines ARGS="--multi-repo" \
   PIPELINE_GIT_REPO_LIST=workflows/examples/code_understanding/assets/repos/train-repos.json
 ```
 
-In OpenShift AI, open the new run under **Develop & train > Pipelines > Runs**. Once the run succeeds (~20 min),  
+In OpenShift AI, open the new run under **Develop & train > Pipelines > Runs**. Once the run succeeds (~20 min),
 copy its **Run ID** from the **Details** tab and follow the
 [MLflow steps](#view-migration-report-in-mlflow) to review the combined report
 under `results/pipelines/multi-repo/`.
