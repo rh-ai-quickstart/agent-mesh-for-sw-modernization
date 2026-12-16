@@ -15,7 +15,7 @@ compatible GPU node. Qwen requires a CUDA-compatible R580+ driver.
 | vLLM image tag                 | `v0.27.1`                         | `muse-glimmer`                        |
 | Context limit (input + output) | 16,384 tokens                     | 16,384 tokens                         |
 | Host memory request / limit    | 20 GiB / 26 GiB                   | 32 GiB / 48 GiB                       |
-| CPU request / limit            | 4 / 8                             | 4 / 8                                 |
+| CPU request / limit            | 3 / 8                             | 4 / 8                                 |
 | Node toleration                | `g5-gpu=true:NoSchedule`          | `g6e-gpu=true:NoSchedule`             |
 | Shared memory                  | 2 GiB                             | 8 GiB                                 |
 | Tool / reasoning parser        | `qwen3_coder` / `qwen3`           | `muse_glimmer` / `muse_glimmer`       |
