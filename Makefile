@@ -233,6 +233,7 @@ HELM_UPGRADE_ARGS = agent-mesh-for-sw resources/helm \
 	lint \
 	install \
 	_install-preflight \
+	_install-quickstart \
 	uninstall \
 	clean-mlflow \
 	deploy-embedding-model \
@@ -461,16 +462,20 @@ install: _install-preflight
 		--for=create --timeout="$(WAIT_TIMEOUT)" && \
 	oc wait configmap/odh-trusted-ca-bundle -n "$(KFP_NAMESPACE)" \
 		--for=jsonpath='{.data.ca-bundle\.crt}' --timeout="$(WAIT_TIMEOUT)"
+	$(MAKE) apply-secrets
+	@set -- _install-quickstart; \
+	if [ "$(DEPLOY_EMBEDDING_MODEL)" = "true" ]; then \
+		set -- "$$@" deploy-embedding-model; \
+	fi; \
+	if [ -n "$(strip $(AGENT_MODEL))" ]; then \
+		set -- "$$@" deploy-agent-model; \
+	fi; \
+	$(MAKE) -k -j3 "$$@"
+
+_install-quickstart:
 	@if [ "$(DEPLOY_NOTEBOOKS)" = "true" ]; then \
 		$(MAKE) prepare-workbench-images; \
 	fi
-	@if [ "$(DEPLOY_EMBEDDING_MODEL)" = "true" ]; then \
-		$(MAKE) deploy-embedding-model; \
-	fi
-	@if [ -n "$(strip $(AGENT_MODEL))" ]; then \
-		$(MAKE) deploy-agent-model; \
-	fi
-	$(MAKE) apply-secrets
 	@set -e; \
 	[ -n "$(KFP_IMAGE_REGISTRY)" ] || { echo "KFP_IMAGE_REGISTRY must be set" >&2; exit 1; }; \
 	OTEL_ENABLED=false; \
