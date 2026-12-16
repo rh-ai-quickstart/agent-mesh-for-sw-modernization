@@ -49,7 +49,7 @@ profiles:
     # g5.2xlarge has 32 GiB physical RAM, with less allocatable to pods.
     resources:
       requests:
-        cpu: "4"
+        cpu: "3"
         memory: 20Gi
         nvidia.com/gpu: "1"
       limits:
