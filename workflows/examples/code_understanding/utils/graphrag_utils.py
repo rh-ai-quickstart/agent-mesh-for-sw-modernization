@@ -684,6 +684,13 @@ class DependencyAnalyzer:
 
                 use_global = self.multi_repo or meta.get("search_mode") != "local"
 
+                if (
+                    self.multi_repo
+                    and prompt_path == "analysis/migration-report/0"
+                    and git_urls_list
+                ):
+                    prompt += f"\n\nUse these indexed repository URLs:\n{git_urls_list}"
+
                 result = await self.query_with_llm(
                     prompt, bypass_index=bypass_index, use_global=use_global
                 )
