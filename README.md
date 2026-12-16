@@ -677,6 +677,7 @@ The application uses MLflow tracing to record LLM requests. These traces are
 logged to the `AIP-default` experiment and are available in MLflow without
 deploying OpenTelemetry or Tempo. In MLflow, select your project, choose
 **Experiments > AIP-default**, then select **Traces** in the left panel.
+
 ![MLflow traces view](docs/images/traces.png)
 
 To also send traces to Tempo, install the Red Hat build of the OpenTelemetry
