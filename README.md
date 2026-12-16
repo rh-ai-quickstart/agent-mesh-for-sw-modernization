@@ -340,6 +340,8 @@ analysis. For private repositories, set `GIT_USERNAME` and `GIT_TOKEN` in
 <details>
 <summary>CLI steps</summary>
 
+<br>
+
 Run these commands from the cloned repository after installation.
 
 #### 5.1 Ask a question using the prebuilt knowledge graph
