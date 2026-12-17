@@ -61,6 +61,7 @@ separate Code Migration workflow is outside the scope of this repository.
 - Application architects assessing a legacy system before modernization.
 - Development teams taking ownership of an unfamiliar codebase.
 - Platform and AI teams evaluating code analysis on Red Hat OpenShift AI.
+- Teams planning on-premises modernization who want the flexibility to use locally hosted or cloud-hosted models.
 
 You do not need to understand GraphRAG internals to follow the walkthrough.
 You do need access to an OpenShift AI project and the model endpoints listed
@@ -238,31 +239,35 @@ make deploy-console-app
 
 Open the HTTPS route printed by the command.
 
-An OpenShift console plugin is also available for administrators. It requires
-OpenShift 4.21 or later and cluster-wide console permissions. The
-`make deploy-console-plugin` target deploys and enables the plugin, then
-prints its URL.
+> An OpenShift console plugin is also available for administrators. It requires
+> OpenShift 4.21 or later and cluster-wide console permissions. The
+> `make deploy-console-plugin` target deploys and enables the plugin, then
+> prints its URL.
 
-![Repositories with the Tic-Tac-Toe sample selected](docs/images/console_repositories.png)
+![Repositories page showing the Tic-Tac-Toe sample marked as analyzed and uploaded](docs/images/console_repositories.png)
 
 In **Repositories**, you can add or select repositories and start an analysis. In
 **Runs**, you can track progress, view or download reports, and ask questions about
 the code using its knowledge graph.
 
+You should be able to see `tic-tac-toe-sample` in the repository list, along with two other sample repositories. The installer uploads a prebuilt knowledge graph for [this simple Python game](https://github.com/agapebondservant/tic-tac-toe-sample), so you can query the code and generate a migration report right away.
+
 #### 4.2 Ask a question using the prebuilt knowledge graph
 
-The prebuilt knowledge graph was built from a simple Tic-Tac-Toe game written in Python.
-
-In **Runs**, find the `tic-tac-toe-sample` entry with the **Uploaded** tag. Select the chat on the right and try a sample query.
-It will take a couple of minutes to generate a response.
+In **Runs**, find the `tic-tac-toe-sample` entry with the **uploaded** tag.
+Select the chat on the right and try a sample query. It can take a couple of minutes to generate a response.
 
 ![Question and answer from the prebuilt Tic-Tac-Toe knowledge graph](docs/images/console_prebuilt_query.png)
 
 #### 4.3 Generate a migration report using the prebuilt knowledge graph
 
-In **Runs**, select the uploaded `tic-tac-toe-sample` entry again and use **Re-run** to start an analysis-only pipeline from the prebuilt graph. A new entry in **Runs** shows the pipeline's progress. Generating the report can take ~10 minutes depending on the speed of your model.
+In **Runs**, select the uploaded `tic-tac-toe-sample` entry again and use **Re-run** to start an analysis-only pipeline from the prebuilt graph.
 
 ![Analysis-only Tic-Tac-Toe run in progress on the Runs page](docs/images/console_prebuilt_analysis_running.png)
+
+Click **Refresh** in the upper right or reload the page, then reopen **Runs**
+to see the latest status. Report generation time depends on the speed of your
+model, but this should take ~10 minutes.
 
 Once the run completes, select it and click **View Report** to open the report
 or **Download Report** to save the Markdown file.
@@ -316,6 +321,8 @@ In **Runs**, wait for the new **Combined repos** entry to show **Succeeded** (~2
 Select it and click **View Report** to open the combined migration report.
 The report highlights dependencies between the two applications that can help
 you decide which to migrate first.
+
+![Combined migration report showing the timetable repository's dependency on the train repository](docs/images/console_multi_repo_report.png)
 
 Use the chat icon on the run's row to ask questions using the new knowledge
 graph.
