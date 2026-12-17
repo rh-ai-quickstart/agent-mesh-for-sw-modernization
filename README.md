@@ -61,6 +61,7 @@ separate Code Migration workflow is outside the scope of this repository.
 - Application architects assessing a legacy system before modernization.
 - Development teams taking ownership of an unfamiliar codebase.
 - Platform and AI teams evaluating code analysis on Red Hat OpenShift AI.
+- Teams planning on-premises modernization who want the flexibility to use locally hosted or cloud-hosted models.
 
 You do not need to understand GraphRAG internals to follow the walkthrough.
 You do need access to an OpenShift AI project and the model endpoints listed
