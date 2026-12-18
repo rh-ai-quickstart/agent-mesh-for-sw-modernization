@@ -8,6 +8,7 @@ metadata:
     openshift.io/requester: {{ .Values.requester }}
   labels:
     opendatahub.io/dashboard: "true"
+    policy-group.network.openshift.io/ingress: ""
 {{- if .Values.otel.namespace }}
 ---
 apiVersion: v1
