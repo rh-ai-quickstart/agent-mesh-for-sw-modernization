@@ -87,7 +87,7 @@ standard GraphRAG does a poor job of understanding the structure of a codebase l
 
 **[SDGHub](https://github.com/Red-Hat-AI-Innovation-Team/sdg_hub)** - a modular, synthetic data generation framework from Red Hat - is used to generate structured metadata annotations for the GraphRAG 
 indexer by running LLM-powered **flows** over every source and configuration file in the codebase. 
-The metadata is prepended to each file before GraphRAG indexes it, converting the raw source code into annotated text files. 
+The metadata - imports, libraries, methods, packages etc - is prepended to each file before GraphRAG indexes it, converting the raw source code into annotated text files. 
 This is a format that GraphRAG handles well, and it produces more accurate results.
 
 ### What this quickstart provides
