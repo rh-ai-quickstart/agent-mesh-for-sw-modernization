@@ -700,7 +700,7 @@ using your cluster's tracing tools.
 
 ### 9. View evaluation reports (Optional)
 
-After a completed run, you may open it in the GUI and select the **Analysis Evaluation** tab to view and download an evaluation scorecard for the enerated migration report. The evaluation uses rubric-based scoring to compare the run's output against a ground-truth baseline, returning a pairwise tabulation of results across each dimension.
+After a completed run, you may open it in the GUI and select the **Analysis Evaluation** tab to view and download an evaluation scorecard for the generated migration report. The evaluation uses rubric-based scoring to compare the run's output against a ground-truth baseline, returning a pairwise tabulation of results across each dimension.
 
 Note that the GROUND_TRUTH_* and JUDGE_* environment variables must be set to configure the **ground truth** and **judge** models respectively. 
 The **ground truth** model is used to generate the baseline for comparison, and the **judge** model is used to generate rubric scores for both the workflow and the ground truth baseline.
