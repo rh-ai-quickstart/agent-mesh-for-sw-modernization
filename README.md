@@ -34,7 +34,8 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [6. What you've accomplished](#6-what-youve-accomplished)
   - [7. Export and import knowledge graphs (Optional)](#7-export-and-import-knowledge-graphs-optional)
   - [8. Explore traces with MLflow (Optional)](#8-explore-traces-with-mlflow-optional)
-  - [9. Delete](#9-delete)
+  - [9. View evaluation reports (Optional)](#9-view-evaluation-reports-optional)
+  - [10. Delete](#10-delete)
 - [Reference](#reference)
   - [How the workflow works](#how-the-workflow-works)
   - [Configuration variables](#configuration-variables)
@@ -73,17 +74,25 @@ A legacy codebase contains deeply intertwined dependencies, hidden data flows, a
 
 #### Why GraphRAG?
 
-Standard vector search (RAG) finds code snippets based on keyword or semantic similarity, but it misses global relationships across hundreds of modules. **GraphRAG combines knowledge graphs with LLMs** to map the entire repository's architecture. This allows the workflow to:
+Standard vector search RAG finds code snippets based on keyword or semantic similarity, but it misses global relationships across hundreds of modules. **GraphRAG combines knowledge graphs with LLMs** to map the entire repository's architecture. This allows the workflow to:
 
 - **Trace structural dependencies:** Map how functions, classes, and services connect across distinct files.
 - **Understand global context:** Answer architectural questions (e.g., *"Which components depend on this legacy data store?"*) that vector search alone cannot resolve.
 - **Identify logical migration boundaries:** Highlight tightly coupled modules that should be refactored together.
 
-Treat the generated migration report and GraphRAG answers as evidence for planning: review findings against source code and organizational constraints before making production changes.
+#### Why SDGHub?
+
+Vanilla GraphRAG addresses gaps with global context, but it was originally designed for natural language prose, not raw source code. Without augmentation, 
+standard GraphRAG does a poor job of understanding the structure of a codebase like it needs to.
+
+**[SDGHub](https://github.com/Red-Hat-AI-Innovation-Team/sdg_hub)** - a modular, synthetic data generation framework from Red Hat - is used to generate structured metadata annotations for the GraphRAG 
+indexer by running LLM-powered **flows** over every source and configuration file in the codebase. 
+The metadata - imports, libraries, methods, packages etc - is prepended to each file before GraphRAG indexes it, converting the raw source code into annotated text files. 
+This is a format that GraphRAG handles well, and it produces more accurate results.
 
 ### What this quickstart provides
 
-- OpenShift AI pipelines for data generation, GraphRAG indexing, and analysis.
+- OpenShift AI pipelines for synthetic data generation with SDGHub, GraphRAG indexing, and analysis.
 - A Markdown migration report produced by the analysis pipeline.
 - A web GUI for selecting repositories, starting runs, viewing reports, and
 asking questions.
@@ -114,15 +123,15 @@ Red Hat OpenShift AI.
 
 ### Minimum hardware requirements
 
-| Resource                            | Minimum or example                                                  | Used for                                          |
-| ----------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
-| CPU and memory                      | 8+ vCPUs and 24+ GiB RAM                                            | Quickstart workloads, separate from model serving |
-| Persistent storage                  | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC | S4-backed S3-compatible object storage            |
-| GPU for GraphRAG chat (optional)    | 1 NVIDIA H100 80 GB for `gpt-oss-120b`                               | GraphRAG chat model                               |
-| GPU for embeddings (optional)       | 1 NVIDIA A10G for `e5-mistral-7b-instruct`                          | Embedding model                                   |
-| GPU for the coding agent (optional) | 1 NVIDIA A10G for `Qwen3.5-9B-FP8` or 1 NVIDIA L40S for `Muse-Glimmer-30B-FP8`            | Tool-calling coding agent                         |
+| Resource                            | Recommended minimum                                                            | Used for                                          |
+| ----------------------------------- |--------------------------------------------------------------------------------| ------------------------------------------------- |
+| CPU and memory                      | 8+ vCPUs and 24+ GiB RAM                                                       | Quickstart workloads, separate from model serving |
+| Persistent storage                  | Default `StorageClass` able to provision a 50 GiB ReadWriteOnce PVC            | S3-compatible object storage            |
+| GPU for GraphRAG chat (optional)    | 1 NVIDIA H100 80 GB for `gpt-oss-120b`                                         | GraphRAG chat model                               |
+| GPU for embeddings (optional)       | 1 NVIDIA A10G for `e5-mistral-7b-instruct`                                     | Embedding model                                   |
+| GPU for the coding agent (optional) | 1 NVIDIA A10G for `Qwen3.5-9B-FP8` or 1 NVIDIA L40S for `Muse-Glimmer-30B-FP8` | Tool-calling coding agent                         |
 
-The GPUs are only required if you deploy the models on the quickstart cluster instead of using external endpoints. The quickstart can optionally deploy the embedding model and the tool-calling coding agent during installation. You can instead point any of the models at an existing OpenAI-compatible endpoint that your cluster can reach, configured in the provided `.env` file.
+The GPUs are only required if you deploy the models on the quickstart cluster instead of using external endpoints. You can instead point any of the models at an existing OpenAI-compatible endpoint that your cluster can reach, configured in the provided `.env` file.
 
 ### Minimum software requirements
 
@@ -140,28 +149,20 @@ The GPUs are only required if you deploy the models on the quickstart cluster in
 
 ### Required user permissions
 
-The installer needs permission to manage project resources, including workloads,
-ImageStreams, service accounts, Roles, and RoleBindings, and to grant the chart's
-`admin`, MLflow view/edit, and DSPA API access.
+The installer requires [admin permissions](https://docs.redhat.com/en/documentation/openshift_container_platform/4.18/html/rbac/using-rbac#default-roles_using-rbac) on the target namespace for the bulk of the installation. 
+In addition, the following aspects of the installation require cluster-scoped permissions:
 
-Cluster-scoped permissions are needed for these operations:
-
-- **Namespace setup:** create the target namespace and apply its OpenShift AI
-metadata. To skip this step, have an administrator prepare the namespace with
-the `opendatahub.io/dashboard: "true"` label, then use
-`make install MANAGE_NAMESPACE=false`.
-- **Read access:** installation reads the cluster ingress configuration, and the
-GUI reads the target Namespace object.
-- **Optional telemetry:** read the OpenTelemetry and Tempo CRDs. Creating a
-separate telemetry namespace also requires namespace management permissions.
-- **Optional console plugin:** manage `ConsolePlugin` and `ConsoleLink` resources
-and update the cluster console configuration.
-
-Additional namespaced permissions are needed to read the gateway and its Route
-in `openshift-ingress` and read console resources in `openshift-console` for the optional plugin.
-
-An administrator or another authorized user must provision OpenShift AI,
-MLflow, pipelines, and any optional operators before installation.
+- **Namespace setup:**
+  - `create` on `Namespace` and `update` to apply the `opendatahub.io/dashboard: "true"` and `policy-group.network.openshift.io/ingress: ""` labels
+  - (Optionally, have an administrator prepare the namespace with these labels, then use `make install MANAGE_NAMESPACE=false`.)
+- **Read access:**
+  - `get` on the cluster `ingress.config` resource (to discover the apps domain)
+  - `list` / `get` on `Namespace` objects (for the GUI namespace selector)
+- **Optional telemetry:**
+  - `create` / `update` / `delete` on `OpenTelemetryCollector` and `TempoStack` custom resources (the OpenTelemetry and Tempo operators must already be installed)
+  - `create` on `Namespace` if deploying to a separate telemetry namespace
+- **Optional console plugin:**
+  - `create` / `update` / `delete` on the cluster-scoped `ConsolePlugin` and `ConsoleLink` resources
 
 ## Deploy
 
@@ -172,8 +173,7 @@ git clone https://github.com/rh-ai-quickstart/agent-mesh-for-sw-modernization.gi
 cd agent-mesh-for-sw-modernization
 ```
 
-Run the remaining commands from this directory. Log in to OpenShift using the
-login command provided by your cluster's web console before installing.
+Log in to OpenShift using the login command provided by your cluster's web console before installing.
 
 ### 2. Configure the environment
 
@@ -199,20 +199,18 @@ settings and common Make overrides.
 
 ### 3. Install on OpenShift AI
 
+To install the Code Understanding workflow, run the following command:
 ```bash
 make install
 ```
 
-This deploys the OpenShift AI pipeline server and S3-compatible storage,
-uploads the workflow pipelines, and loads a sample knowledge graph into MLflow.
-
-To also deploy the embedding model `e5-mistral-7b-instruct` and the coding agent `Qwen3.5-9B-FP8`, pass the optional flags:
+To deploy the embedding model `e5-mistral-7b-instruct` and the coding agent model `Muse Glimmer 30B` on-premises, pass the optional flags:
 
 ```bash
-make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=qwen
+make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=muse-glimmer
 ```
 
-Set `AGENT_MODEL=muse-glimmer` to deploy Muse Glimmer 30B instead of Qwen3.5 9B.
+To deploy Qwen3.5 9B instead of Muse Glimmer 30B, set `AGENT_MODEL=qwen`.
 Omit either flag if its endpoint is already configured in `.env`.
 
 > The deployed embedding model works with the prebuilt knowledge graph.
@@ -231,7 +229,7 @@ After installation, follow the [GUI walkthrough](#4-gui-walkthrough) or the
 
 #### 4.1 Deploy the GUI
 
-The standalone Code Understanding GUI offers a visual way to select repositories, start analysis, inspect reports, and ask questions. Deploy it with the following command.
+The standalone Code Understanding GUI offers a visual alternative to the default CLI workflow. Deploy it with the following command:
 
 ```sh
 make deploy-console-app
@@ -700,7 +698,15 @@ This flag deploys an OpenTelemetry Collector and Tempo and enables dual export,
 so traces are sent to both MLflow and Tempo. The Tempo copy can be queried
 using your cluster's tracing tools.
 
-### 9. Delete
+### 9. View evaluation reports (Optional)
+
+After a completed run, you may open it in the GUI and select the **Analysis Evaluation** tab to view and download an evaluation scorecard for the generated migration report. The evaluation uses rubric-based scoring to compare the run's output against a ground-truth baseline, returning a pairwise tabulation of results across each dimension.
+
+Note that the GROUND_TRUTH_* and JUDGE_* environment variables must be set to configure the **ground truth** and **judge** models respectively. 
+The **ground truth** model is used to generate the baseline for comparison, and the **judge** model is used to generate rubric scores for both the workflow and the ground truth baseline.
+See [Configuration variables](#configuration-variables) for details.
+
+### 10. Delete
 
 When you have finished, run:
 
@@ -753,32 +759,32 @@ Copy [.env.template](.env.template) to configure persistent settings. Make
 command-line assignments override values in `.env`, which take precedence
 over inherited environment values and Makefile defaults.
 
-| Variables                                                                                                                              | Purpose                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`                                                                          | S4 credentials and application data bucket                       |
-| `GIT_USERNAME`, `GIT_TOKEN`                                                                                                            | Credentials for private Git repositories                         |
-| `GIT_REPO`, `GIT_BRANCH`, `GIT_REPO_LIST`                                                                                              | Single-repository source and multi-repository JSON list          |
-| `GRAPHRAG_LLM_TOKEN`, `GRAPHRAG_LLM_ID`, `GRAPHRAG_LLM_API_BASE`, `GRAPHRAG_LLM_PROVIDER`, `GRAPHRAG_LLM_PROVIDER_SETTINGS_XML`        | Chat model credentials, endpoint, and GraphRAG provider settings |
-| `EMBED_LLM_TOKEN`, `EMBED_LLM_ID`, `EMBED_LLM_API_BASE`, `EMBED_LLM_PROVIDER`, `EMBED_LLM_PROVIDER_SETTINGS_XML`                       | Embedding model credentials, endpoint, and provider settings     |
-| `GROUND_TRUTH_LLM_TOKEN`, `GROUND_TRUTH_LLM_ID`, `GROUND_TRUTH_LLM_API_BASE`, `GROUND_TRUTH_LLM_PROVIDER`, `GROUND_TRUTH_LLM_THINKING` | Optional ground-truth evaluation model                           |
-| `JUDGE_LLM_TOKEN`, `JUDGE_LLM_ID`, `JUDGE_LLM_API_BASE`, `JUDGE_LLM_PROVIDER`, `JUDGE_LLM_THINKING`                                    | Optional judge evaluation model                                  |
-| `CODE_LLM_TOKEN`, `CODE_LLM_ID`, `CODE_LLM_API_BASE`, `CODE_LLM_PROVIDER`                                                              | Tool-calling model for data-generation enrichment skills         |
-| `GRAPHRAG_LOCAL_QUERY_SKIP_TLS_VERIFY`                                                                                                   | TLS certificate verification setting for local GraphRAG queries |
-| `ALLOW_DYNAMIC_LANGUAGE_SUPPORT`                                                                                                       | Enable fallback language detection during data generation        |
-| `KFP_NAMESPACE`, `KFP_DATA_GENERATION_OUTPUT_PATH`, `KFP_DATA_INDEXING_OUTPUT_PATH`                                                    | Target project and pipeline data paths                           |
-| `KFP_IMAGE_REGISTRY`                                                                                                                   | Registry for workflow, GUI, and plugin images                    |
-| `KFP_DATA_GENERATION_BASE_IMAGE_NAME`, `KFP_INDEXING_BASE_IMAGE_NAME`, `KFP_ANALYSIS_BASE_IMAGE_NAME`, `KFP_PIPELINE_TOOLS_IMAGE_NAME` | Pipeline image names                                             |
-| `KFP_DATA_GENERATION_BASE_IMAGE_TAG`, `KFP_INDEXING_BASE_IMAGE_TAG`, `KFP_ANALYSIS_BASE_IMAGE_TAG`, `KFP_PIPELINE_TOOLS_IMAGE_TAG`     | Optional image tags; default to `BASE_VERSION`                   |
-| `CONSOLE_APP_IMAGE_NAME`, `CONSOLE_PLUGIN_IMAGE_NAME`, `CONSOLE_IMAGE_TAG`                                                             | Optional GUI and plugin image names and tag                      |
-| `CONSOLE_ROUTE_HOST`                                                                                                                   | Optional fully qualified Route host for the standalone GUI        |
-| `RHOAI_MCP_ENABLED`, `RHOAI_MCP_IMAGE`                                                                                                  | Enable the optional OpenShift AI MCP server and select its image |
-| `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_INSECURE_TLS`, `MLFLOW_TRACKING_AUTH`                                                          | MLflow endpoint, TLS setting, and authentication mode            |
-| `RHOAI_MLFLOW_COST_MONITORING_ENABLED`                                                                                                  | Include model costs in MLflow logging when available            |
-| `ASSET_LOADER`, `INSTALL_PREBUILT_INDEX`, `CUSTOM_EVALUATOR`                                                                           | Asset backend, sample knowledge graph upload, and evaluator      |
-| `LOGLEVEL`                                                                                                                             | Application logging level                                        |
-| `OTEL_SERVICE_NAME`, `OTEL_NAMESPACE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`              | Optional tracing resources and exporter. The Makefile sets the bundled collector endpoint when `DEPLOY_OTEL=true`. |
+| Variables                                                                                                                              | Purpose                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------- |---------------------------------------------------------------------------------------------------------------------------|
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`                                                                          | S3-compatible credentials and application data bucket                                                                     |
+| `GIT_USERNAME`, `GIT_TOKEN`                                                                                                            | Credentials for private Git repositories                                                                                  |
+| `GIT_REPO`, `GIT_BRANCH`, `GIT_REPO_LIST`                                                                                              | Single-repository source and multi-repository JSON list                                                                   |
+| `GRAPHRAG_LLM_TOKEN`, `GRAPHRAG_LLM_ID`, `GRAPHRAG_LLM_API_BASE`, `GRAPHRAG_LLM_PROVIDER`, `GRAPHRAG_LLM_PROVIDER_SETTINGS_XML`        | Chat model credentials, endpoint, and GraphRAG provider settings                                                          |
+| `EMBED_LLM_TOKEN`, `EMBED_LLM_ID`, `EMBED_LLM_API_BASE`, `EMBED_LLM_PROVIDER`, `EMBED_LLM_PROVIDER_SETTINGS_XML`                       | Embedding model credentials, endpoint, and provider settings                                                              |
+| `GROUND_TRUTH_LLM_TOKEN`, `GROUND_TRUTH_LLM_ID`, `GROUND_TRUTH_LLM_API_BASE`, `GROUND_TRUTH_LLM_PROVIDER`, `GROUND_TRUTH_LLM_THINKING` | Optional ground-truth evaluation model                                                                                    |
+| `JUDGE_LLM_TOKEN`, `JUDGE_LLM_ID`, `JUDGE_LLM_API_BASE`, `JUDGE_LLM_PROVIDER`, `JUDGE_LLM_THINKING`                                    | Optional judge evaluation model                                                                                           |
+| `CODE_LLM_TOKEN`, `CODE_LLM_ID`, `CODE_LLM_API_BASE`, `CODE_LLM_PROVIDER`                                                              | Tool-calling model for data-generation enrichment skills                                                                  |
+| `GRAPHRAG_LOCAL_QUERY_SKIP_TLS_VERIFY`                                                                                                   | TLS certificate verification setting for local GraphRAG queries                                                           |
+| `ALLOW_DYNAMIC_LANGUAGE_SUPPORT`                                                                                                       | Enable fallback language detection during data generation                                                                 |
+| `KFP_NAMESPACE`, `KFP_DATA_GENERATION_OUTPUT_PATH`, `KFP_DATA_INDEXING_OUTPUT_PATH`                                                    | Target project and pipeline data paths                                                                                    |
+| `KFP_IMAGE_REGISTRY`                                                                                                                   | Registry for workflow, GUI, and plugin images                                                                             |
+| `KFP_DATA_GENERATION_BASE_IMAGE_NAME`, `KFP_INDEXING_BASE_IMAGE_NAME`, `KFP_ANALYSIS_BASE_IMAGE_NAME`, `KFP_PIPELINE_TOOLS_IMAGE_NAME` | Pipeline image names                                                                                                      |
+| `KFP_DATA_GENERATION_BASE_IMAGE_TAG`, `KFP_INDEXING_BASE_IMAGE_TAG`, `KFP_ANALYSIS_BASE_IMAGE_TAG`, `KFP_PIPELINE_TOOLS_IMAGE_TAG`     | Optional image tags; default to `BASE_VERSION`                                                                            |
+| `CONSOLE_APP_IMAGE_NAME`, `CONSOLE_PLUGIN_IMAGE_NAME`, `CONSOLE_IMAGE_TAG`                                                             | Optional GUI and plugin image names and tag                                                                               |
+| `CONSOLE_ROUTE_HOST`                                                                                                                   | Optional fully qualified Route host for the standalone GUI                                                                |
+| `RHOAI_MCP_ENABLED`, `RHOAI_MCP_IMAGE`                                                                                                  | Enable the optional OpenShift AI MCP server and select its image                                                          |
+| `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_INSECURE_TLS`, `MLFLOW_TRACKING_AUTH`                                                          | MLflow endpoint, TLS setting, and authentication mode                                                                     |
+| `RHOAI_MLFLOW_COST_MONITORING_ENABLED`                                                                                                  | Include model costs in MLflow logging when available                                                                      |
+| `ASSET_LOADER`, `INSTALL_PREBUILT_INDEX`, `CUSTOM_EVALUATOR`                                                                           | Asset backend, sample knowledge graph upload, and evaluator                                                               |
+| `LOGLEVEL`                                                                                                                             | Application logging level                                                                                                 |
+| `OTEL_SERVICE_NAME`, `OTEL_NAMESPACE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`              | Optional tracing resources and exporter. The Makefile sets the bundled collector endpoint when `DEPLOY_OTEL=true`.        |
 | `MLFLOW_TRACE_ENABLE_OTLP_DUAL_EXPORT`                                                                                                 | Export traces to both MLflow and OpenTelemetry. The Makefile enables this by default when an OTLP endpoint is configured. |
-| `OTEL_SEMCONV_STABILITY_OPT_IN`                                                                                                        | OpenTelemetry semantic-convention setting                        |
+| `OTEL_SEMCONV_STABILITY_OPT_IN`                                                                                                        | OpenTelemetry semantic-convention setting                                                                                 |
 
 Use `ANALYSIS_GOAL` to request a custom report section in a full
 single-repository run. Use `PIPELINE_RUN_ID` to select a knowledge graph for
