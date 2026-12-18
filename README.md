@@ -204,7 +204,7 @@ To install the Code Understanding workflow, run the following command:
 make install
 ```
 
-To deploy the embedding model `e5-mistral-7b-instruct` and the coding agent model `Muse Glimmer 30B`on-premises, pass the optional flags:
+To deploy the embedding model `e5-mistral-7b-instruct` and the coding agent model `Muse Glimmer 30B` on-premises, pass the optional flags:
 
 ```bash
 make install DEPLOY_EMBEDDING_MODEL=true AGENT_MODEL=muse-glimmer
