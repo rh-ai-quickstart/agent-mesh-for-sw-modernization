@@ -9,7 +9,7 @@ Analyze legacy code with GraphRAG on Red Hat OpenShift AI to uncover dependencie
   - [Why code understanding matters for modernization](#why-code-understanding-matters-for-modernization)
   - [What this quickstart provides](#what-this-quickstart-provides)
   - [What you'll do](#what-youll-do)
-  - [High-level architecture](#architecture-diagrams)
+  - [Architecture diagrams](#architecture-diagrams)
 - [Requirements](#requirements)
   - [Minimum hardware requirements](#minimum-hardware-requirements)
   - [Minimum software requirements](#minimum-software-requirements)
@@ -80,9 +80,19 @@ Standard vector search RAG finds code snippets based on keyword or semantic simi
 - **Understand global context:** Answer architectural questions (e.g., *"Which components depend on this legacy data store?"*) that vector search alone cannot resolve.
 - **Identify logical migration boundaries:** Highlight tightly coupled modules that should be refactored together.
 
+#### Why SDGHub?
+
+Vanilla GraphRAG addresses gaps with global context, but it was originally designed for natural language prose, not raw source code. Without augmentation, 
+standard GraphRAG does a poor job of understanding the structure of a codebase like it needs to.
+
+**[SDGHub](https://github.com/Red-Hat-AI-Innovation-Team/sdg_hub)** - a modular, synthetic data generation framework from Red Hat - is used to generate structured metadata annotations for the GraphRAG 
+indexer by running LLM-powered **flows** over every source and configuration file in the codebase. 
+The metadata is prepended to each file before GraphRAG indexes it, converting the raw source code into annotated text files. 
+This is a format that GraphRAG handles well, and it produces more accurate results.
+
 ### What this quickstart provides
 
-- OpenShift AI pipelines for data generation, GraphRAG indexing, and analysis.
+- OpenShift AI pipelines for synthetic data generation with SDGHub, GraphRAG indexing, and analysis.
 - A Markdown migration report produced by the analysis pipeline.
 - A web GUI for selecting repositories, starting runs, viewing reports, and
 asking questions.
@@ -101,7 +111,7 @@ covers the same steps.
 
 You can repeat the process with one or more of your own repositories.
 
-### High-level architecture
+### Architecture diagrams
 
 ![Code Understanding workflow showing data generation, knowledge graph construction, and analysis](docs/images/code-understanding-architecture.jpg)
 
@@ -139,18 +149,20 @@ The GPUs are only required if you deploy the models on the quickstart cluster in
 
 ### Required user permissions
 
-The installer needs cluster-admin or equivalent access to the target namespace (workloads, ImageStreams, service accounts, Roles, RoleBindings) plus these cluster-scoped permissions:
+The installer requires [admin permissions](https://docs.redhat.com/en/documentation/openshift_container_platform/4.18/html/rbac/using-rbac#default-roles_using-rbac) on the target namespace for the bulk of the installation. 
+In addition, the following aspects of the installation require cluster-scoped permissions:
 
-- **Namespace setup:** create the target namespace and apply its OpenShift AI
-metadata. To skip this step, have an administrator prepare the namespace with
-the `opendatahub.io/dashboard: "true"` and `policy-group.network.openshift.io/ingress: ""` labels, then use
-`make install MANAGE_NAMESPACE=false`.
-- **Read access:** installation reads the cluster ingress configuration, and the
-GUI reads the target Namespace object.
-- **Optional telemetry:** read the OpenTelemetry and Tempo CRDs. Creating a
-separate telemetry namespace also requires namespace management permissions.
-- **Optional console plugin:** manage `ConsolePlugin` and `ConsoleLink` resources
-and update the cluster console configuration.
+- **Namespace setup:**
+  - `create` on `Namespace` and `update` to apply the `opendatahub.io/dashboard: "true"` and `policy-group.network.openshift.io/ingress: ""` labels
+  - (Optionally, have an administrator prepare the namespace with these labels, then use `make install MANAGE_NAMESPACE=false`.)
+- **Read access:**
+  - `get` on the cluster `ingress.config` resource (to discover the apps domain)
+  - `list` / `get` on `Namespace` objects (for the GUI namespace selector)
+- **Optional telemetry:**
+  - `create` / `update` / `delete` on `OpenTelemetryCollector` and `TempoStack` custom resources (the OpenTelemetry and Tempo operators must already be installed)
+  - `create` on `Namespace` if deploying to a separate telemetry namespace
+- **Optional console plugin:**
+  - `create` / `update` / `delete` on the cluster-scoped `ConsolePlugin` and `ConsoleLink` resources
 
 ## Deploy
 
