@@ -173,6 +173,8 @@ git clone https://github.com/rh-ai-quickstart/agent-mesh-for-sw-modernization.gi
 cd agent-mesh-for-sw-modernization
 ```
 
+Log in to OpenShift using the login command provided by your cluster's web console before installing.
+
 ### 2. Configure the environment
 
 Copy the Make-compatible template and edit `.env`:
