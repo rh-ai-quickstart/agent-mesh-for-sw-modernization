@@ -228,6 +228,7 @@ HELM_UPGRADE_ARGS = agent-mesh-for-sw resources/helm \
 	test-e2e \
 	test-workflows \
 	test-release \
+	test-helm \
 	test-all \
 	format \
 	lint \
@@ -325,12 +326,13 @@ help-all:
 	@echo "  deploy-otel                 Deploy OpenTelemetry and Tempo resources when enabled"
 	@echo ""
 	@echo "Testing:"
-	@echo "  test-all                    Run API, UI unit, Playwright, workflow, knowledge graph transfer, and release tests"
+	@echo "  test-all                    Run API, UI unit, Playwright, workflow, knowledge graph transfer, release, and Helm tests"
 	@echo "  test-api                    Run API route and service tests"
 	@echo "  test-ui-unit                Run UI unit tests"
 	@echo "  test-playwright             Test UI submissions with mocked APIs (no cluster)"
 	@echo "  test-workflows              Run workflow pipeline tests"
 	@echo "  test-release                Check release version reading and bumps"
+	@echo "  test-helm                   Run Helm chart render tests"
 	@echo "  test-knowledge-graph-transfer  Run knowledge graph transfer tests"
 	@echo "  test-ui-install             Install Playwright and Chromium for UI smoke tests"
 	@echo "  test-ui-e2e                 Check the deployed console UI with Playwright"
@@ -797,7 +799,10 @@ test-release:
 	@echo "==> Running release tests..."
 	uv run --project . --group test --frozen pytest tests/unit/release
 
-test-all: test-api test-ui-unit test-playwright test-workflows test-knowledge-graph-transfer test-release
+test-helm: helm-dependencies
+	uv run --project . --group test --frozen pytest tests/helm
+
+test-all: test-api test-ui-unit test-playwright test-workflows test-knowledge-graph-transfer test-release test-helm
 
 test-ui-install:
 	@echo "==> Installing Playwright and Chromium for UI smoke tests..."
