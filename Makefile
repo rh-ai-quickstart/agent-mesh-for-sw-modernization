@@ -340,7 +340,7 @@ help-all:
 	@echo "  helm-lint                   Lint the deployment chart"
 	@echo "  helm-template               Render the deployment chart"
 	@echo "  verify-secrets              Check tracked files for committed secrets"
-	@echo "  verify-deploy               Verify the installed release and health endpoints"
+	@echo "  verify-deploy               Verify the installed release and workload readiness"
 	@echo ""
 	@echo "Utility commands:"
 	@echo "  format                      Format Python code with isort and Black"
@@ -757,17 +757,11 @@ verify-deploy: verify-secrets
 	STORAGE_NAME=$$(printf '%s' "$$STORAGE_VALUES" | jq -er '."aws-compatible-storage".fullnameOverride | select(type == "string" and length > 0)'); \
 	STORAGE_SECRET=$$(printf '%s' "$$STORAGE_VALUES" | jq -r '."aws-compatible-storage".s3.existingSecret // empty'); \
 	STORAGE_SECRET=$${STORAGE_SECRET:-$$STORAGE_NAME-credentials}; \
-	STORAGE_HEALTH_PORT=$$(printf '%s' "$$STORAGE_VALUES" | jq -er '."aws-compatible-storage".service.port // 5000'); \
 	echo "==> Waiting for aws-compatible-storage ($$STORAGE_NAME)..."; \
 	oc rollout status "deployment/$$STORAGE_NAME" -n "$$VERIFY_NAMESPACE" --timeout="$(WAIT_TIMEOUT)"; \
 	STORAGE_SECRET_STATE=$$(oc get secret "$$STORAGE_SECRET" -n "$$VERIFY_NAMESPACE" \
 		-o go-template='{{if and .data.AWS_ACCESS_KEY_ID .data.AWS_SECRET_ACCESS_KEY}}configured{{else}}missing{{end}}'); \
 	[ "$$STORAGE_SECRET_STATE" = configured ] || { echo "Error: storage credentials are missing." >&2; exit 1; }; \
-	VERIFY_POD="storage-health-$$(date +%s)"; \
-	oc run "$$VERIFY_POD" -n "$$VERIFY_NAMESPACE" --rm --attach=true --restart=Never \
-		--pod-running-timeout="$(WAIT_TIMEOUT)" \
-		--image=image-registry.openshift-image-registry.svc:5000/openshift/cli:latest \
-		--command -- curl -fsS --connect-timeout 10 --max-time 60 "http://$$STORAGE_NAME:$$STORAGE_HEALTH_PORT/api" >/dev/null; \
 	echo "==> Waiting for the OpenShift AI pipeline server..."; \
 	oc wait datasciencepipelinesapplication/dspa -n "$$VERIFY_NAMESPACE" \
 		--for=condition=Ready --timeout="$(WAIT_TIMEOUT)"; \

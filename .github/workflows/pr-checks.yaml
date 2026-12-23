@@ -55,6 +55,13 @@ jobs:
           NAMESPACE: ci-demo
           HF_TOKEN: mock_hf_token_for_ci
 
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Check storage ingress policy
+        run: uv run --no-project --with PyYAML==6.0.2 tests/helm/test_s4_ingress.py
+
   pull-request-tests:
     name: Run unit tests
     runs-on: ubuntu-latest
