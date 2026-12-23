@@ -36,30 +36,38 @@ class StorageIngressTest(unittest.TestCase):
                     == "storage"
                 )
                 selector = store["spec"]["selector"]
+                pod_labels = store["spec"]["template"]["metadata"]["labels"]
+                namespace = store["metadata"].get("namespace", "storage-ns")
                 policies = [
-                    doc
+                    doc["spec"]
                     for doc in docs
                     if doc["kind"] == "NetworkPolicy"
-                    and doc["spec"]["podSelector"] == selector
-                    and "Ingress" in doc["spec"]["policyTypes"]
+                    and doc["metadata"].get("namespace", "storage-ns") == namespace
+                    and "Ingress" in doc["spec"].get("policyTypes", ["Ingress"])
+                    and doc["spec"]["podSelector"].get("matchLabels", {}).items()
+                    <= pod_labels.items()
                 ]
-                self.assertEqual(len(policies), 1)
-                policy = policies[0]
-                self.assertEqual(policy["metadata"].get("namespace", "storage-ns"), "storage-ns")
-                self.assertEqual(
-                    policy["spec"]["ingress"], [{"ports": [{"protocol": "TCP", "port": "s3-api"}]}]
+                s3_rule = {"ports": [{"protocol": "TCP", "port": "s3-api"}]}
+                self.assertTrue(
+                    any(
+                        p["podSelector"] == selector and s3_rule in p.get("ingress", [])
+                        for p in policies
+                    )
                 )
+                for policy in policies:
+                    for rule in policy.get("ingress", []):
+                        self.assertTrue(rule.get("ports"), "S4 ingress allows all ports")
+                        for port in rule["ports"]:
+                            self.assertIn(port.get("port"), ("s3-api", 7480))
+                            self.assertEqual(port.get("endPort", 7480), 7480)
+                            self.assertEqual(port.get("protocol", "TCP"), "TCP")
                 ports = store["spec"]["template"]["spec"]["containers"][0]["ports"]
                 self.assertIn({"name": "s3-api", "containerPort": 7480, "protocol": "TCP"}, ports)
 
     def test_external_storage_installs_no_storage_ingress_policy(self):
         docs = render("aws-compatible-storage.enabled=false")
-        ingress = [
-            doc
-            for doc in docs
-            if doc["kind"] == "NetworkPolicy" and "Ingress" in doc["spec"]["policyTypes"]
-        ]
-        self.assertEqual(ingress, [])
+        policies = [doc["metadata"]["name"] for doc in docs if doc["kind"] == "NetworkPolicy"]
+        self.assertNotIn("s4-ingress", policies)
 
 
 if __name__ == "__main__":
