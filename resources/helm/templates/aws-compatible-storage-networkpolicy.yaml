@@ -15,5 +15,6 @@ spec:
     # The kubelet can still probe /api from the S4 pod's own node.
     - ports:
         - protocol: TCP
-          port: s3-api
+          # The bundled S4 container listens on 7480 even when the Service port changes.
+          port: 7480
 {{- end }}

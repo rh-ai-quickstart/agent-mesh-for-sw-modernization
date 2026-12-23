@@ -33,11 +33,16 @@ def render(storage_override):
 
 class StorageIngressTest(unittest.TestCase):
     def test_bundled_storage_allows_only_its_s3_pod_port(self):
-        resources = render("aws-compatible-storage.fullnameOverride=custom-store")
+        resources = render(
+            "aws-compatible-storage.fullnameOverride=custom-store,"
+            "aws-compatible-storage.service.s3Port=8888"
+        )
         storage = resources["Deployment", "custom-store"]
         policy = resources["NetworkPolicy", "custom-store-ingress"]
         self.assertEqual(policy["podSelector"], storage["selector"])
-        self.assertEqual(policy["ingress"], [{"ports": [{"protocol": "TCP", "port": "s3-api"}]}])
+        container_ports = storage["template"]["spec"]["containers"][0]["ports"]
+        s3_port = next(p["containerPort"] for p in container_ports if p["name"] == "s3-api")
+        self.assertEqual(policy["ingress"], [{"ports": [{"protocol": "TCP", "port": s3_port}]}])
 
     def test_external_storage_installs_no_storage_ingress_policy(self):
         resources = render("aws-compatible-storage.enabled=false")
