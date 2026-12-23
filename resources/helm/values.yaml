@@ -27,7 +27,7 @@ aws-compatible-storage:
     accessKeyId: ""
     secretAccessKey: ""
     region: us-east-1
-  # The UI is not used by this quickstart; retain the internal /api health endpoint.
+  # The S4 ingress policy leaves the management port available to kubelet probes.
   auth:
     enabled: false
   route:
