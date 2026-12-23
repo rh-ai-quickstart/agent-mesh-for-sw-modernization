@@ -800,6 +800,7 @@ test-release:
 	uv run --project . --group test --frozen pytest tests/unit/release
 
 test-helm: helm-dependencies
+	@echo "==> Running Helm chart render tests..."
 	uv run --project . --group test --frozen pytest tests/helm
 
 test-all: test-api test-ui-unit test-playwright test-workflows test-knowledge-graph-transfer test-release test-helm

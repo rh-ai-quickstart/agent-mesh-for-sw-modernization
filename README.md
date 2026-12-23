@@ -206,13 +206,6 @@ make install
 This deploys the OpenShift AI pipeline server and S3-compatible storage,
 uploads the workflow pipelines, and loads a sample knowledge graph into MLflow.
 
-The bundled S4 NetworkPolicy permits connections to the authenticated S3 API
-from any source. If the project restricts S3 clients by source, narrow this
-rule to those clients when installing or upgrading.
-The kubelet uses the management port for health checks. If the project has
-other ingress policies, ensure they do not grant access to S4's management
-port (5000 by default), because Kubernetes combines their allow rules.
-
 To also deploy the embedding model `e5-mistral-7b-instruct` and the coding agent `Qwen3.5-9B-FP8`, pass the optional flags:
 
 ```bash
