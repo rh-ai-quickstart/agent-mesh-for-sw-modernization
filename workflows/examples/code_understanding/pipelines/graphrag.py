@@ -41,7 +41,8 @@ def run_graphrag(root_dir: str) -> None:
 
     log.info("Populating GraphRAG index...")
     config = load_config(root_path)
-    results = asyncio.run(graphrag_api.build_index(config=config, verbose=True))
+    # GraphRAG's verbose strategy logs include the resolved model API keys.
+    results = asyncio.run(graphrag_api.build_index(config=config))
 
     errors = [r for r in results if r.errors]
     if errors:

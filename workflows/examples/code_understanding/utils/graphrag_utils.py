@@ -545,7 +545,13 @@ class DependencyAnalyzer:
                 content = string.Template(f.read())
 
             with open(output_path, "w") as f:
-                f.write(content.substitute(os.environ))
+                f.write(
+                    content.substitute(
+                        os.environ,
+                        GRAPHRAG_LLM_TOKEN="${GRAPHRAG_LLM_TOKEN}",
+                        EMBED_LLM_TOKEN="${EMBED_LLM_TOKEN}",
+                    )
+                )
 
         except KeyError as keyerr:
             raise ValueError(f"Required environment variable {keyerr} is not set")
